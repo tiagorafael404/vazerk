@@ -12,16 +12,495 @@
     <link href="https://unpkg.com/boxicons@2.1.2/css/boxicons.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+    <style>
+        .items-admin-page {
+            max-width: 1200px;
+            margin: 48px auto;
+            padding: 0 28px;
+        }
+
+        .items-admin-page > h1,
+        .items-view h2 {
+            margin: 0 0 8px;
+            font-family: "Fjalla One", sans-serif;
+            text-transform: uppercase;
+        }
+
+        .items-admin-description,
+        .items-view-description {
+            margin: 0 0 24px;
+            color: #666;
+        }
+
+        .items-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin: 0 0 28px;
+        }
+
+        .items-action,
+        .items-back,
+        .option-add,
+        .option-remove,
+        .image-add,
+        .image-remove,
+        .item-save {
+            min-height: 42px;
+            padding: 10px 18px;
+            border: 1px solid #222;
+            border-radius: 8px;
+            background: #fff;
+            color: #222;
+            cursor: pointer;
+            font: inherit;
+            font-weight: 600;
+        }
+
+        .items-action[aria-pressed="true"],
+        .items-back,
+        .item-save:not(:disabled) {
+            background: #111;
+            color: #fff;
+        }
+
+        .items-action:focus-visible,
+        .items-back:focus-visible,
+        .option-add:focus-visible,
+        .option-remove:focus-visible,
+        .image-add:focus-visible,
+        .image-remove:focus-visible,
+        .item-save:focus-visible,
+        .item-field input:focus-visible,
+        .item-field textarea:focus-visible {
+            outline: 2px solid #4070f4;
+            outline-offset: 2px;
+        }
+
+        .items-view[hidden] {
+            display: none;
+        }
+
+        .items-view {
+            padding: 24px;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+        }
+
+        .items-view .products {
+            width: 100%;
+        }
+
+        .item-form {
+            display: grid;
+            gap: 20px;
+            max-width: 760px;
+        }
+
+        .item-field {
+            display: grid;
+            gap: 8px;
+        }
+
+        .item-field label,
+        .item-options legend {
+            color: #222;
+            font-weight: 600;
+        }
+
+        .item-field input,
+        .item-field textarea {
+            width: 100%;
+            min-height: 44px;
+            padding: 10px 12px;
+            border: 1px solid #c9c9c9;
+            border-radius: 8px;
+            background: #fff;
+            color: #222;
+            font: inherit;
+        }
+
+        .item-field textarea {
+            min-height: 130px;
+            resize: vertical;
+        }
+
+        .item-field small,
+        .item-form-note {
+            color: #666;
+            line-height: 1.5;
+        }
+
+        .item-options {
+            display: grid;
+            gap: 16px;
+            margin: 0;
+            padding: 18px;
+            border: 1px solid #dedede;
+            border-radius: 10px;
+        }
+
+        .item-options legend {
+            padding: 0 6px;
+        }
+
+        .item-option-toggle {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .item-option-toggle input {
+            width: 18px;
+            height: 18px;
+            accent-color: #111;
+        }
+
+        .option-fields[hidden] {
+            display: none;
+        }
+
+        .option-fields {
+            display: grid;
+            gap: 12px;
+        }
+
+        .option-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(140px, 200px) auto;
+            align-items: end;
+            gap: 12px;
+        }
+
+        .option-row .item-field {
+            min-width: 0;
+        }
+
+        .image-list {
+            display: grid;
+            gap: 12px;
+        }
+
+        .image-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: end;
+            gap: 12px;
+        }
+
+        .image-row .item-field {
+            min-width: 0;
+        }
+
+        .image-remove {
+            border-color: #b42318;
+            color: #b42318;
+        }
+
+        .option-remove {
+            border-color: #b42318;
+            color: #b42318;
+        }
+
+        .item-form-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .item-save:disabled {
+            border-color: #aaa;
+            background: #aaa;
+            color: #fff;
+            cursor: not-allowed;
+        }
+
+        .recycle-empty {
+            padding: 36px 16px;
+            color: #666;
+            text-align: center;
+        }
+
+        .recycle-empty i {
+            display: block;
+            margin-bottom: 12px;
+            color: #888;
+            font-size: 40px;
+        }
+
+        .recycle-empty h3 {
+            margin: 0 0 8px;
+            color: #222;
+            font-family: "Fjalla One", sans-serif;
+            font-weight: normal;
+            text-transform: uppercase;
+        }
+
+        @media (max-width: 600px) {
+            .items-admin-page {
+                margin: 36px auto;
+                padding: 0 16px;
+            }
+
+            .items-view {
+                padding: 18px;
+            }
+
+            .option-row {
+                grid-template-columns: 1fr;
+            }
+
+            .image-row {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
 </head>
 <body>
     <script src="/shared-modals.js"></script>
 
-    <main>
+    <main class="items-admin-page">
         <h1>Items</h1>
-        <div class="products">
-            <ul id="products-list" aria-label="All products"></ul>
-        </div>
+        <p class="items-admin-description">View and manage store products.</p>
+
+        <nav class="items-actions" aria-label="Item actions">
+            <button class="items-action" type="button" data-items-view="create" aria-controls="create-view" aria-pressed="false">Create</button>
+            <button class="items-action" type="button" data-items-view="recycle" aria-controls="recycle-view" aria-pressed="false">Recycle Bin</button>
+        </nav>
+
+        <section class="items-view" id="list-view" aria-labelledby="items-list-title">
+            <h2 id="items-list-title">All Items</h2>
+            <div class="products">
+                <ul id="products-list" aria-label="All products"></ul>
+            </div>
+        </section>
+
+        <section class="items-view" id="create-view" aria-labelledby="create-title" hidden>
+            <button class="items-back" type="button" data-items-view="list">Back to items</button>
+            <h2 id="create-title">Create Item</h2>
+            <p class="items-view-description">Enter the product details. Saving will be enabled when the secure product API is ready.</p>
+
+            <form class="item-form">
+                <div class="item-field">
+                    <label for="item-name">Item name</label>
+                    <input id="item-name" name="name" type="text" autocomplete="off" placeholder="Product name" required>
+                </div>
+
+                <div class="item-field">
+                    <label for="item-price">Price (EUR)</label>
+                    <input id="item-price" name="price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" required>
+                </div>
+
+                <div class="item-field">
+                    <label for="item-category">Category</label>
+                    <input id="item-category" name="category" type="text" placeholder="e.g. t-shirt">
+                </div>
+
+                <div class="item-field">
+                    <label for="item-description">Description</label>
+                    <textarea id="item-description" name="description" placeholder="Describe the product"></textarea>
+                </div>
+
+                <div class="item-field">
+                    <label>Product images</label>
+                    <div class="image-list" id="image-list">
+                        <div class="image-row">
+                            <div class="item-field">
+                                <label for="item-image-1">Image 1</label>
+                                <input class="image-input" id="item-image-1" name="image" type="file" accept="image/*">
+                            </div>
+                            <button class="image-remove" type="button" aria-label="Remove image 1">Remove</button>
+                        </div>
+                    </div>
+                    <button class="image-add" id="add-image" type="button">Add another image</button>
+                    <small>Select up to 4 images. Choosing an image adds another image field automatically. Image upload will be connected later.</small>
+                </div>
+
+                <fieldset class="item-options">
+                    <legend>Item options</legend>
+                    <label class="item-option-toggle" for="has-item-options">
+                        <input id="has-item-options" name="hasOptions" type="checkbox">
+                        <span>This item has options (such as size or color)</span>
+                    </label>
+
+                    <div class="option-fields" id="option-fields" hidden>
+                        <div class="item-field">
+                            <label for="option-label">Options label</label>
+                            <input id="option-label" name="optionLabel" type="text" placeholder="e.g. Select Size">
+                        </div>
+                        <div id="option-list"></div>
+                        <button class="option-add" id="add-option" type="button">Add option</button>
+                    </div>
+                </fieldset>
+
+                <p class="item-form-note">The item ID and product page URL will be generated when product saving is implemented.</p>
+                <div class="item-form-actions">
+                    <button class="item-save" type="button" disabled>Save item (coming soon)</button>
+                    <button class="items-action" type="button" data-items-view="list">Cancel</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="items-view" id="recycle-view" aria-labelledby="recycle-title" hidden>
+            <button class="items-back" type="button" data-items-view="list">Back to items</button>
+            <h2 id="recycle-title">Recycle Bin</h2>
+            <div class="recycle-empty">
+                <i class="bx bx-recycle" aria-hidden="true"></i>
+                <h3>No recycled items</h3>
+                <p>Removed products will appear here when item management is connected.</p>
+            </div>
+        </section>
     </main>
+
+    <template id="option-row-template">
+        <div class="option-row">
+            <div class="item-field">
+                <label class="option-name-label">Option name</label>
+                <input class="option-name" type="text" placeholder="e.g. Medium">
+            </div>
+            <div class="item-field">
+                <label class="option-price-label">Price (EUR, optional)</label>
+                <input class="option-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Use item price">
+            </div>
+            <button class="option-remove" type="button">Remove</button>
+        </div>
+    </template>
+
+    <template id="image-row-template">
+        <div class="image-row">
+            <div class="item-field">
+                <label class="image-label">Image</label>
+                <input class="image-input" type="file" accept="image/*">
+            </div>
+            <button class="image-remove" type="button">Remove</button>
+        </div>
+    </template>
+
+    <script>
+        (function () {
+            var viewButtons = document.querySelectorAll(".items-actions [data-items-view]");
+            var backButtons = document.querySelectorAll(".items-view [data-items-view]");
+            var views = {
+                list: document.getElementById("list-view"),
+                create: document.getElementById("create-view"),
+                recycle: document.getElementById("recycle-view")
+            };
+            var optionsToggle = document.getElementById("has-item-options");
+            var optionFields = document.getElementById("option-fields");
+            var optionList = document.getElementById("option-list");
+            var optionTemplate = document.getElementById("option-row-template");
+            var imageList = document.getElementById("image-list");
+            var imageTemplate = document.getElementById("image-row-template");
+            var imageAddButton = document.getElementById("add-image");
+            var maxImages = 4;
+
+            function showView(name) {
+                Object.keys(views).forEach(function (viewName) {
+                    views[viewName].hidden = viewName !== name;
+                });
+                viewButtons.forEach(function (button) {
+                    button.setAttribute("aria-pressed", String(button.dataset.itemsView === name));
+                });
+            }
+
+            function updateOptionRows() {
+                optionList.querySelectorAll(".option-row").forEach(function (row, index) {
+                    var rowNumber = index + 1;
+                    var nameInput = row.querySelector(".option-name");
+                    var priceInput = row.querySelector(".option-price");
+                    nameInput.id = "option-name-" + rowNumber;
+                    row.querySelector(".option-name-label").htmlFor = nameInput.id;
+                    priceInput.id = "option-price-" + rowNumber;
+                    row.querySelector(".option-price-label").htmlFor = priceInput.id;
+                });
+            }
+
+            function addOptionRow() {
+                var row = optionTemplate.content.firstElementChild.cloneNode(true);
+                row.querySelector(".option-remove").addEventListener("click", function () {
+                    row.remove();
+                    updateOptionRows();
+                });
+                optionList.appendChild(row);
+                updateOptionRows();
+            }
+
+            function updateImageRows() {
+                var rows = imageList.querySelectorAll(".image-row");
+                rows.forEach(function (row, index) {
+                    var imageNumber = index + 1;
+                    var input = row.querySelector('input[type="file"]');
+                    var label = row.querySelector("label");
+                    input.id = "item-image-" + imageNumber;
+                    input.name = imageNumber === 1 ? "image" : "image" + imageNumber;
+                    label.htmlFor = input.id;
+                    label.textContent = "Image " + imageNumber;
+                    row.querySelector(".image-remove").setAttribute("aria-label", "Remove image " + imageNumber);
+                });
+                imageAddButton.disabled = rows.length >= maxImages;
+            }
+
+            function addImageRow() {
+                if (imageList.querySelectorAll(".image-row").length >= maxImages) {
+                    return;
+                }
+                var row = imageTemplate.content.firstElementChild.cloneNode(true);
+                row.querySelector(".image-remove").addEventListener("click", function () {
+                    row.remove();
+                    updateImageRows();
+                });
+                row.querySelector(".image-input").addEventListener("change", function (event) {
+                    if (event.target.files.length > 0 && !hasEmptyImageInput()) {
+                        addImageRow();
+                    }
+                });
+                imageList.appendChild(row);
+                updateImageRows();
+            }
+
+            function hasEmptyImageInput() {
+                return Array.from(imageList.querySelectorAll(".image-input")).some(function (input) {
+                    return input.files.length === 0;
+                });
+            }
+
+            imageList.querySelector(".image-input").addEventListener("change", function (event) {
+                if (event.target.files.length > 0 && !hasEmptyImageInput()) {
+                    addImageRow();
+                }
+            });
+            imageList.querySelector(".image-remove").addEventListener("click", function (event) {
+                event.currentTarget.closest(".image-row").remove();
+                updateImageRows();
+            });
+            imageAddButton.addEventListener("click", addImageRow);
+            updateImageRows();
+
+            viewButtons.forEach(function (button) {
+                button.addEventListener("click", function () {
+                    showView(button.dataset.itemsView);
+                });
+            });
+            backButtons.forEach(function (button) {
+                button.addEventListener("click", function () {
+                    showView(button.dataset.itemsView);
+                });
+            });
+            optionsToggle.addEventListener("change", function () {
+                optionFields.hidden = !optionsToggle.checked;
+                if (optionsToggle.checked && optionList.children.length === 0) {
+                    addOptionRow();
+                }
+            });
+            document.getElementById("add-option").addEventListener("click", addOptionRow);
+            document.querySelector(".item-form").addEventListener("submit", function (event) {
+                event.preventDefault();
+            });
+            showView("list");
+        })();
+    </script>
 
     <script src="/firebase-config.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
