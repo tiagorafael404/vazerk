@@ -191,6 +191,18 @@
             min-width: 0;
         }
 
+        .item-images {
+            display: grid;
+            gap: 16px;
+        }
+
+        .item-images h2 {
+            margin: 0;
+            font-family: "Fjalla One", sans-serif;
+            font-weight: normal;
+            text-transform: uppercase;
+        }
+
         .image-list {
             display: grid;
             gap: 12px;
@@ -205,6 +217,19 @@
 
         .image-row .item-field {
             min-width: 0;
+        }
+
+        .image-row img {
+            display: block;
+            width: 84px;
+            height: 84px;
+            margin-top: 8px;
+            border-radius: 8px;
+            object-fit: cover;
+        }
+
+        .image-row img[hidden] {
+            display: none;
         }
 
         .image-remove {
@@ -318,20 +343,21 @@
                     <textarea id="item-description" name="description" placeholder="Describe the product"></textarea>
                 </div>
 
-                <div class="item-field">
-                    <label>Product images</label>
+                <section class="item-images" aria-labelledby="create-images-title">
+                    <h2 id="create-images-title">Product images</h2>
                     <div class="image-list" id="image-list">
                         <div class="image-row">
                             <div class="item-field">
                                 <label for="item-image-1">Image 1</label>
                                 <input class="image-input" id="item-image-1" name="image" type="file" accept="image/*">
+                                <img class="image-preview" alt="Preview of image 1" hidden>
                             </div>
                             <button class="image-remove" type="button" aria-label="Remove image 1">Remove</button>
                         </div>
                     </div>
                     <button class="image-add" id="add-image" type="button">Add another image</button>
-                    <small>Select up to 4 images. Choosing an image adds another image field automatically. Image upload will be connected later.</small>
-                </div>
+                    <p class="item-form-note">Select up to 4 images. Choosing an image adds another image field automatically. Image upload will be connected later.</p>
+                </section>
 
                 <fieldset class="item-options">
                     <legend>Item options</legend>
@@ -388,6 +414,7 @@
             <div class="item-field">
                 <label class="image-label">Image</label>
                 <input class="image-input" type="file" accept="image/*">
+                <img class="image-preview" alt="Product image preview" hidden>
             </div>
             <button class="image-remove" type="button">Remove</button>
         </div>
@@ -453,6 +480,7 @@
                     label.htmlFor = input.id;
                     label.textContent = "Image " + imageNumber;
                     row.querySelector(".image-remove").setAttribute("aria-label", "Remove image " + imageNumber);
+                    row.querySelector(".image-preview").alt = "Preview of image " + imageNumber;
                 });
                 imageAddButton.disabled = rows.length >= maxImages;
             }
@@ -462,15 +490,6 @@
                     return;
                 }
                 var row = imageTemplate.content.firstElementChild.cloneNode(true);
-                row.querySelector(".image-remove").addEventListener("click", function () {
-                    row.remove();
-                    updateImageRows();
-                });
-                row.querySelector(".image-input").addEventListener("change", function (event) {
-                    if (event.target.files.length > 0 && !hasEmptyImageInput()) {
-                        addImageRow();
-                    }
-                });
                 imageList.appendChild(row);
                 updateImageRows();
             }
@@ -481,13 +500,44 @@
                 });
             }
 
-            imageList.querySelector(".image-input").addEventListener("change", function (event) {
-                if (event.target.files.length > 0 && !hasEmptyImageInput()) {
+            function clearImagePreview(row) {
+                var input = row.querySelector(".image-input");
+                if (input.dataset.previewUrl) {
+                    URL.revokeObjectURL(input.dataset.previewUrl);
+                    delete input.dataset.previewUrl;
+                }
+                var preview = row.querySelector(".image-preview");
+                preview.removeAttribute("src");
+                preview.hidden = true;
+            }
+
+            imageList.addEventListener("change", function (event) {
+                var input = event.target.closest(".image-input");
+                if (!input) {
+                    return;
+                }
+                var row = input.closest(".image-row");
+                clearImagePreview(row);
+                if (input.files.length > 0) {
+                    var previewUrl = URL.createObjectURL(input.files[0]);
+                    input.dataset.previewUrl = previewUrl;
+                    var preview = row.querySelector(".image-preview");
+                    preview.src = previewUrl;
+                    preview.alt = "Preview of image " + (Array.prototype.indexOf.call(imageList.querySelectorAll(".image-row"), row) + 1);
+                    preview.hidden = false;
+                }
+                if (input.files.length > 0 && !hasEmptyImageInput()) {
                     addImageRow();
                 }
             });
-            imageList.querySelector(".image-remove").addEventListener("click", function (event) {
-                event.currentTarget.closest(".image-row").remove();
+            imageList.addEventListener("click", function (event) {
+                var removeButton = event.target.closest(".image-remove");
+                if (!removeButton) {
+                    return;
+                }
+                var row = removeButton.closest(".image-row");
+                clearImagePreview(row);
+                row.remove();
                 updateImageRows();
             });
             imageAddButton.addEventListener("click", addImageRow);
