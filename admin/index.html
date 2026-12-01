@@ -1,0 +1,129 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - Vazerk</title>
+    <link rel="icon" href="logo.ico" type="image/x-icon">
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Fjalla+One|Libre+Baskerville">
+    <link href="https://unpkg.com/boxicons@2.1.2/css/boxicons.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+    <style>
+        .admin-page {
+            max-width: 1000px;
+            margin: 60px auto;
+            padding: 0 28px;
+        }
+
+        .admin-page h1 {
+            margin: 0 0 8px;
+            font-family: "Fjalla One", sans-serif;
+            text-transform: uppercase;
+        }
+
+        .admin-description {
+            margin: 0 0 28px;
+            color: #666;
+        }
+
+        .admin-tools {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 18px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .admin-tool {
+            min-height: 150px;
+            padding: 22px;
+            border: 1px solid #e8e8e8;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+        }
+
+        .admin-tool-icon {
+            display: block;
+            margin-bottom: 14px;
+            color: #4070f4;
+            font-size: 30px;
+        }
+
+        .admin-tool h2 {
+            margin: 0 0 8px;
+            color: #111;
+            font-family: "Fjalla One", sans-serif;
+            font-size: 20px;
+            font-weight: normal;
+            text-transform: uppercase;
+        }
+
+        .admin-tool p {
+            margin: 0;
+            color: #666;
+            line-height: 1.5;
+        }
+
+        @media (max-width: 600px) {
+            .admin-page {
+                margin: 40px auto;
+                padding: 0 16px;
+            }
+
+            .admin-tools {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <script src="shared-modals.js"></script>
+
+    <main class="admin-page">
+        <h1>Admin</h1>
+        <p class="admin-description">Manage the store from one place.</p>
+
+        <ul class="admin-tools" aria-label="Admin tools">
+            <li class="admin-tool"  style="cursor: pointer;" onclick="window.location.href='/admin/items'">
+                <i class="bx bx-package admin-tool-icon" aria-hidden="true"></i>
+                <h2>Items</h2>
+                <p>View, create, edit, or remove products.</p>
+            </li>
+            <li class="admin-tool">
+                <i class="bx bx-credit-card admin-tool-icon" aria-hidden="true"></i>
+                <h2>Payments</h2>
+                <p>Review payments, buyers, purchased items, prices, and delivery addresses.</p>
+            </li>
+            <li class="admin-tool">
+                <i class="bx bx-receipt admin-tool-icon" aria-hidden="true"></i>
+                <h2>Orders</h2>
+                <p>Review order history and fulfillment status.</p>
+            </li>
+            <li class="admin-tool">
+                <i class="bx bx-user admin-tool-icon" aria-hidden="true"></i>
+                <h2>Users</h2>
+                <p>Find user accounts and review their store activity.</p>
+            </li>
+            <li class="admin-tool">
+                <i class="bx bx-purchase-tag admin-tool-icon" aria-hidden="true"></i>
+                <h2>Discounts</h2>
+                <p>Create and manage promotions and discount codes.</p>
+            </li>
+            <li class="admin-tool">
+                <i class="bx bx-cog admin-tool-icon" aria-hidden="true"></i>
+                <h2>Settings</h2>
+                <p>Manage store preferences and administrator access.</p>
+            </li>
+        </ul>
+    </main>
+
+    <script src="/shared-modals.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="/navbar.js"></script>
+</body>
+</html>
