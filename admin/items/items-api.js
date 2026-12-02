@@ -12,11 +12,20 @@
     }
 
     async function readResponse(response) {
-        var data;
-        try {
-            data = await response.json();
-        } catch (error) {
-            throw new Error("O serviço de produtos devolveu uma resposta inválida.");
+        var contentType = response.headers.get("Content-Type") || "";
+        var data = null;
+        if (contentType.toLowerCase().includes("application/json")) {
+            try {
+                data = await response.json();
+            } catch (error) {
+                throw new Error("O serviço de produtos devolveu JSON inválido (HTTP " + response.status + ").");
+            }
+        } else {
+            var message = await response.text();
+                throw new Error("O serviço de produtos respondeu com HTTP " + response.status
+                    + (message ? ": " + message : "."));
+            }
+            throw new Error("O serviço de produtos devolveu uma resposta não JSON (HTTP " + response.status + ").");
         }
         if (!response.ok) {
             throw new Error(data.error || "Não foi possível concluir a operação.");

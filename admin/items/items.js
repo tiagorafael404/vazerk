@@ -71,7 +71,7 @@
     window.VazerkReloadAdminProducts = function () {
         return loadProducts().catch(function (error) {
             loadError.hidden = false;
-            loadError.textContent = "Could not load products. Please try again later.";
+            loadError.textContent = "Could not load products: " + error.message;
             console.error("Could not load admin products:", error);
         });
     };
