@@ -244,84 +244,16 @@ function normalizeProduct(data, productId) {
   return product;
 }
 
-function getImageExtension(contentType) {
-  const extensions = {
-    "image/avif": "avif",
-    "image/gif": "gif",
-    "image/jpeg": "jpg",
-    "image/png": "png",
-    "image/webp": "webp",
-  };
-  return extensions[contentType] || null;
-}
-
-async function handleProductImage(request, env, corsHeaders) {
-  let key;
-  try {
-    key = decodeURIComponent(new URL(request.url).pathname.slice("/product-images/".length));
-  } catch {
-    return jsonResponse({ error: "Imagem não encontrada." }, 404, corsHeaders);
-  }
-  if (!/^products\/[0-9a-f-]+\.(?:avif|gif|jpg|png|webp)$/i.test(key)) {
-    return jsonResponse({ error: "Imagem não encontrada." }, 404, corsHeaders);
-  }
-  if (!env.PRODUCT_IMAGES) {
-    return jsonResponse({ error: "Armazenamento de imagens não configurado." }, 503, corsHeaders);
-  }
-
-  const object = await env.PRODUCT_IMAGES.get(key);
-  if (!object) {
-    return jsonResponse({ error: "Imagem não encontrada." }, 404, corsHeaders);
-  }
-
-  const headers = new Headers(corsHeaders);
-  object.writeHttpMetadata(headers);
-  headers.set("Cache-Control", "public, max-age=31536000, immutable");
-  headers.set("ETag", object.httpEtag);
-  headers.set("X-Content-Type-Options", "nosniff");
-  return new Response(object.body, { headers });
-}
-
-async function readProductForm(request) {
-  const formData = await request.formData();
-  const serializedProduct = formData.get("product");
-  if (typeof serializedProduct !== "string") {
-    throw new Error("Os dados do produto estão em falta.");
-  }
-
-  let data;
-  try {
-    data = JSON.parse(serializedProduct);
-  } catch {
-    throw new Error("Os dados do produto não são JSON válido.");
-  }
-  if (!data || typeof data !== "object" || Array.isArray(data)) {
-    throw new Error("Os dados do produto são inválidos.");
-  }
-  const files = [];
-  for (const key of ["image", "image2", "image3", "image4"]) {
-    const value = formData.get(key);
-    if (value && typeof value !== "string" && value.size > 0) {
-      if (!getImageExtension(value.type) || value.size > 10 * 1024 * 1024) {
-        throw new Error("Cada imagem deve ser JPG, PNG, GIF, WebP ou AVIF e ter até 10 MB.");
-      }
-      files.push({ key, file: value });
-    }
-  }
-  return { data, files };
-}
-
 async function handleSaveProduct(request, env, siteConfig, corsHeaders, productId) {
   if (!env.x2scale_orders) {
     return jsonResponse({ error: "Base de dados de produtos não configurada." }, 503, corsHeaders);
   }
 
   let data;
-  let files;
   try {
-    ({ data, files } = await readProductForm(request));
+    data = await request.json();
   } catch (error) {
-    return jsonResponse({ error: error.message || "Formulário inválido." }, 400, corsHeaders);
+    return jsonResponse({ error: "JSON inválido." }, 400, corsHeaders);
   }
 
   const isNewProduct = !productId;
@@ -336,10 +268,6 @@ async function handleSaveProduct(request, env, siteConfig, corsHeaders, productI
     }
   }
 
-  files.forEach(({ key }) => {
-    data[key] = "pending-upload";
-  });
-
   let product;
   try {
     product = normalizeProduct(data, productId);
@@ -347,22 +275,7 @@ async function handleSaveProduct(request, env, siteConfig, corsHeaders, productI
     return jsonResponse({ error: error.message || "Dados do produto inválidos." }, 400, corsHeaders);
   }
 
-  if (files.length > 0 && !env.PRODUCT_IMAGES) {
-    return jsonResponse({ error: "Armazenamento de imagens não configurado." }, 503, corsHeaders);
-  }
-
-  const uploadedKeys = [];
   try {
-    for (const { key, file } of files) {
-      const extension = getImageExtension(file.type);
-      const objectKey = `products/${crypto.randomUUID()}.${extension}`;
-      await env.PRODUCT_IMAGES.put(objectKey, file.stream(), {
-        httpMetadata: { contentType: file.type },
-      });
-      uploadedKeys.push(objectKey);
-      product[key] = `${new URL(request.url).origin}/product-images/${objectKey}`;
-    }
-
     await env.x2scale_orders.prepare(
       `INSERT INTO products (site_origin, product_id, product_json, updated_at)
        VALUES (?1, ?2, ?3, ?4)
@@ -378,11 +291,6 @@ async function handleSaveProduct(request, env, siteConfig, corsHeaders, productI
 
     return jsonResponse({ product }, isNewProduct ? 201 : 200, corsHeaders);
   } catch (error) {
-    try {
-      await Promise.all(uploadedKeys.map((key) => env.PRODUCT_IMAGES.delete(key)));
-    } catch (cleanupError) {
-      console.error("Não foi possível limpar as imagens de um produto não guardado:", cleanupError);
-    }
     console.error("Erro ao guardar produto:", error);
     return jsonResponse({ error: "Não foi possível guardar o produto." }, 500, corsHeaders);
   }
@@ -834,10 +742,6 @@ async function handleStripeWebhook(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-
-    if (url.pathname.startsWith("/product-images/") && request.method === "GET") {
-      return handleProductImage(request, env, new Headers({ "Cache-Control": "no-store" }));
-    }
 
     if (url.pathname === "/stripe-webhook") {
       if (request.method !== "POST") {

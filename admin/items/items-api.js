@@ -43,15 +43,8 @@
         return data.products;
     }
 
-    async function saveProduct(productId, product, files) {
+    async function saveProduct(productId, product) {
         var token = await getIdToken();
-        var formData = new FormData();
-        formData.append("product", JSON.stringify(product));
-        Object.keys(files || {}).forEach(function (key) {
-            if (files[key]) {
-                formData.append(key, files[key], files[key].name);
-            }
-        });
 
         var isNewProduct = productId === null || productId === undefined;
         var url = endpoint + "/admin/products";
@@ -63,8 +56,11 @@
 
         var response = await fetch(url, {
             method: method,
-            headers: { Authorization: "Bearer " + token },
-            body: formData,
+            headers: {
+                Authorization: "Bearer " + token,
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(product),
         });
         return readResponse(response);
     }

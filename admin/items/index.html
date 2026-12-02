@@ -324,7 +324,7 @@
         <section class="items-view" id="create-view" aria-labelledby="create-title" hidden>
             <button class="items-back" type="button" data-items-view="list">Back to items</button>
             <h2 id="create-title">Create Item</h2>
-            <p class="items-view-description">Enter the product details. Saving will be enabled when the secure product API is ready.</p>
+            <p class="items-view-description">Product information is saved to D1. Image files remain in the GitHub site repository.</p>
 
             <form class="item-form">
                 <div class="item-field">
@@ -352,8 +352,8 @@
                     <div class="image-list" id="image-list">
                         <div class="image-row">
                             <div class="item-field">
-                                <label for="item-image-1">Image 1</label>
-                                <input class="image-input" id="item-image-1" name="image" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/avif">
+                                <label for="item-image-1">Image 1 path</label>
+                                <input class="image-input" id="item-image-1" name="image" type="text" placeholder="p/product/photo.jpg" required>
                                 <img class="image-preview" alt="Preview of image 1" hidden>
                             </div>
                             <button class="image-remove" type="button" aria-label="Remove image 1">Remove</button>
@@ -361,8 +361,8 @@
                         <template id="image-row-template">
                             <div class="image-row">
                                 <div class="item-field">
-                                    <label class="image-label">Image</label>
-                                    <input class="image-input" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/avif">
+                                    <label class="image-label">Image path</label>
+                                    <input class="image-input" type="text" placeholder="p/product/photo.jpg">
                                     <img class="image-preview" alt="Product image preview" hidden>
                                 </div>
                                 <button class="image-remove" type="button">Remove</button>
@@ -370,7 +370,7 @@
                         </template>
                     </div>
                     <button class="image-add" id="add-image" type="button">Add another image</button>
-                    <p class="item-form-note">Select up to 4 JPG, PNG, GIF, WebP or AVIF images (maximum 10 MB each). Choosing an image adds another image field automatically.</p>
+                    <p class="item-form-note">Images stay in the GitHub site repository. Upload the image there first, then enter its path (for example: p/product/photo.jpg). Up to 4 images; entering a path adds another field.</p>
                 </section>
 
                 <fieldset class="item-options">
@@ -404,7 +404,7 @@
                     </div>
                 </fieldset>
 
-                <p class="item-form-note">The item ID and product page URL will be generated when product saving is implemented.</p>
+                <p class="item-form-note">The item ID and product page URL are generated automatically.</p>
                 <p class="item-form-note" id="create-status" role="status" aria-live="polite"></p>
                 <div class="item-form-actions">
                     <button class="item-save" type="submit">Create item</button>
@@ -477,16 +477,30 @@
                 var rows = imageList.querySelectorAll(".image-row");
                 rows.forEach(function (row, index) {
                     var imageNumber = index + 1;
-                    var input = row.querySelector('input[type="file"]');
+                    var input = row.querySelector(".image-input");
                     var label = row.querySelector("label");
                     input.id = "item-image-" + imageNumber;
                     input.name = imageNumber === 1 ? "image" : "image" + imageNumber;
+                    input.required = imageNumber === 1;
                     label.htmlFor = input.id;
-                    label.textContent = "Image " + imageNumber;
+                    label.textContent = "Image " + imageNumber + " path";
                     row.querySelector(".image-remove").setAttribute("aria-label", "Remove image " + imageNumber);
                     row.querySelector(".image-preview").alt = "Preview of image " + imageNumber;
                 });
                 imageAddButton.disabled = rows.length >= maxImages;
+            }
+
+            function setImagePreview(row) {
+                var input = row.querySelector(".image-input");
+                var preview = row.querySelector(".image-preview");
+                var path = input.value.trim();
+                if (!path) {
+                    preview.removeAttribute("src");
+                    preview.hidden = true;
+                    return;
+                }
+                preview.src = new URL(path, new URL("/items.json", window.location.origin)).href;
+                preview.hidden = false;
             }
 
             function addImageRow() {
@@ -498,39 +512,15 @@
                 updateImageRows();
             }
 
-            function hasEmptyImageInput() {
-                return Array.from(imageList.querySelectorAll(".image-input")).some(function (input) {
-                    return input.files.length === 0;
-                });
-            }
-
-            function clearImagePreview(row) {
-                var input = row.querySelector(".image-input");
-                if (input.dataset.previewUrl) {
-                    URL.revokeObjectURL(input.dataset.previewUrl);
-                    delete input.dataset.previewUrl;
-                }
-                var preview = row.querySelector(".image-preview");
-                preview.removeAttribute("src");
-                preview.hidden = true;
-            }
-
-            imageList.addEventListener("change", function (event) {
+            imageList.addEventListener("input", function (event) {
                 var input = event.target.closest(".image-input");
                 if (!input) {
                     return;
                 }
                 var row = input.closest(".image-row");
-                clearImagePreview(row);
-                if (input.files.length > 0) {
-                    var previewUrl = URL.createObjectURL(input.files[0]);
-                    input.dataset.previewUrl = previewUrl;
-                    var preview = row.querySelector(".image-preview");
-                    preview.src = previewUrl;
-                    preview.alt = "Preview of image " + (Array.prototype.indexOf.call(imageList.querySelectorAll(".image-row"), row) + 1);
-                    preview.hidden = false;
-                }
-                if (input.files.length > 0 && !hasEmptyImageInput()) {
+                setImagePreview(row);
+                var rows = imageList.querySelectorAll(".image-row");
+                if (input.value.trim() && rows[rows.length - 1] === row) {
                     addImageRow();
                 }
             });
@@ -539,9 +529,7 @@
                 if (!removeButton) {
                     return;
                 }
-                var row = removeButton.closest(".image-row");
-                clearImagePreview(row);
-                row.remove();
+                removeButton.closest(".image-row").remove();
                 updateImageRows();
             });
             imageAddButton.addEventListener("click", addImageRow);
@@ -569,8 +557,7 @@
                 var form = event.currentTarget;
                 var status = document.getElementById("create-status");
                 var saveButton = form.querySelector(".item-save");
-                var imageFiles = {};
-                var selectedImageNumber = 0;
+                var imageNumber = 0;
                 var product = {
                     name: document.getElementById("item-name").value.trim(),
                     price: Number(document.getElementById("item-price").value).toFixed(2).replace(".", ",") + "€",
@@ -583,9 +570,10 @@
 
                 imageList.querySelectorAll(".image-row").forEach(function (row) {
                     var input = row.querySelector(".image-input");
-                    if (input.files.length > 0) {
-                        selectedImageNumber += 1;
-                        imageFiles[selectedImageNumber === 1 ? "image" : "image" + selectedImageNumber] = input.files[0];
+                    var imagePath = input.value.trim();
+                    if (imagePath) {
+                        imageNumber += 1;
+                        product[imageNumber === 1 ? "image" : "image" + imageNumber] = imagePath;
                     }
                 });
 
@@ -613,7 +601,7 @@
                     if (!window.VazerkProductsApi) {
                         throw new Error("O serviço de produtos não está disponível.");
                     }
-                    var result = await window.VazerkProductsApi.saveProduct(null, product, imageFiles);
+                    var result = await window.VazerkProductsApi.saveProduct(null, product);
                     window.location.href = "/admin/items/edit.html?item=" + encodeURIComponent(result.product.id);
                 } catch (error) {
                     status.textContent = error.message || "Não foi possível guardar o produto.";

@@ -276,8 +276,6 @@
                             <div class="edit-field">
                                 <label class="image-label">Image path</label>
                                 <input class="image-path" type="text" autocomplete="off" placeholder="p/product/photo.jpg">
-                                <label class="image-file-label">Choose replacement file</label>
-                                <input class="image-file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/avif">
                                 <img class="image-preview" alt="Product image preview" hidden>
                             </div>
                             <button class="edit-remove image-remove" type="button">Remove</button>
@@ -285,7 +283,7 @@
                     </template>
                 </div>
                 <button class="edit-add" id="add-image" type="button">Add image</button>
-                <p class="edit-note">Edit an image path or choose a file to preview a replacement. Up to 4 images are supported; uploads must be JPG, PNG, GIF, WebP or AVIF and up to 10 MB each.</p>
+                <p class="edit-note">Images stay in the GitHub site repository. Upload the image there first, then enter its path here. Up to 4 images are supported.</p>
             </section>
 
             <fieldset class="edit-options">
@@ -319,7 +317,7 @@
                 </div>
             </fieldset>
 
-            <p class="edit-note">Changes are saved to the product database. New image files are uploaded to Cloudflare R2.</p>
+            <p class="edit-note">Product information is saved to D1. Image files remain in the GitHub site repository.</p>
             <p class="edit-note" id="edit-status" role="status" aria-live="polite"></p>
             <div class="edit-actions">
                 <button class="edit-save" type="submit">Save changes</button>

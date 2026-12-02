@@ -31,11 +31,9 @@
             var pathInput = row.querySelector(".image-path");
             pathInput.id = "item-image-" + imageNumber;
             pathInput.name = imageKey;
+            pathInput.required = imageNumber === 1;
             row.querySelector(".image-label").htmlFor = pathInput.id;
             row.querySelector(".image-label").textContent = "Image " + imageNumber + " path";
-            var fileInput = row.querySelector(".image-file");
-            fileInput.id = "item-image-file-" + imageNumber;
-            row.querySelector(".image-file-label").htmlFor = fileInput.id;
             row.querySelector(".image-remove").setAttribute("aria-label", "Remove image " + imageNumber);
         });
         imageAddButton.disabled = rows.length >= maxImages;
@@ -52,14 +50,6 @@
 
         preview.src = new URL(path, new URL("/items.json", window.location.origin)).href;
         preview.hidden = false;
-    }
-
-    function clearFilePreview(row) {
-        var fileInput = row.querySelector(".image-file");
-        if (fileInput.dataset.previewUrl) {
-            URL.revokeObjectURL(fileInput.dataset.previewUrl);
-            delete fileInput.dataset.previewUrl;
-        }
     }
 
     function addImageRow(value, requestedKey) {
@@ -85,26 +75,9 @@
         var input = row.querySelector(".image-path");
         input.value = value || "";
         input.addEventListener("input", function () {
-            var fileInput = row.querySelector(".image-file");
-            clearFilePreview(row);
-            fileInput.value = "";
             setImagePreview(row);
         });
-        row.querySelector(".image-file").addEventListener("change", function (event) {
-            clearFilePreview(row);
-            var file = event.target.files[0];
-            if (!file) {
-                setImagePreview(row);
-                return;
-            }
-            var preview = row.querySelector(".image-preview");
-            var previewUrl = URL.createObjectURL(file);
-            event.target.dataset.previewUrl = previewUrl;
-            preview.src = previewUrl;
-            preview.hidden = false;
-        });
         row.querySelector(".image-remove").addEventListener("click", function () {
-            clearFilePreview(row);
             row.remove();
             updateImageRows();
         });
@@ -194,23 +167,16 @@
                 category: document.getElementById("item-category").value.trim(),
                 description: document.getElementById("item-description").value.trim(),
             };
-            var files = {};
             var imageNumber = 0;
             imageList.querySelectorAll(".edit-image-row").forEach(function (row) {
                 var key;
                 var path = row.querySelector(".image-path").value.trim();
-                var fileInput = row.querySelector(".image-file");
-                if (!path && fileInput.files.length === 0) {
+                if (!path) {
                     return;
                 }
                 imageNumber += 1;
                 key = imageNumber === 1 ? "image" : "image" + imageNumber;
-                if (fileInput.files.length > 0) {
-                    files[key] = fileInput.files[0];
-                }
-                if (path) {
-                    product[key] = path;
-                }
+                product[key] = path;
             });
             if (Number.isInteger(currentItem.golf)) {
                 product.golf = currentItem.golf;
@@ -251,7 +217,7 @@
                 if (!window.VazerkProductsApi) {
                     throw new Error("O serviço de produtos não está disponível.");
                 }
-                var result = await window.VazerkProductsApi.saveProduct(itemId, product, files);
+                var result = await window.VazerkProductsApi.saveProduct(itemId, product);
                 document.getElementById("item-url").value = result.product.url;
                 status.textContent = "Alterações guardadas.";
             } catch (error) {
