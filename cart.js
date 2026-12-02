@@ -15,7 +15,11 @@
   var unsubscribeCart = null;
   var checkoutAvailable = false;
   var checkoutPending = false;
-  var catalogUrl = new URL("items.json", window.location.href).href;
+  var usesProductApi = window.location.origin === "https://vazerk.com"
+    || (window.location.hostname === "localhost" && window.location.port === "5501");
+  var catalogUrl = usesProductApi
+    ? "https://x2scale.tiagorgc2002.workers.dev/products"
+    : new URL("items.json", window.location.href).href;
 
   function getCurrentUser() {
     return currentUser || (firebaseAuth && firebaseAuth.currentUser) || null;
@@ -108,7 +112,8 @@
 
           return response.json();
         })
-        .then(function (products) {
+        .then(function (result) {
+          var products = usesProductApi ? result.products : result;
           if (!Array.isArray(products)) {
             throw new Error("Product data is invalid.");
           }

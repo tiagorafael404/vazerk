@@ -105,15 +105,300 @@ function converterPreco(priceString) {
   return Math.round(value * 100);
 }
 
+async function authorizeAdmin(request, siteConfig, env, corsHeaders) {
+  const authorization = await authorizeUser(request, siteConfig);
+  if (authorization.response) {
+    return {
+      response: jsonResponse(
+        await authorization.response.json(),
+        authorization.response.status,
+        corsHeaders
+      ),
+    };
+  }
+
+  const adminUids = String(env.ADMIN_UIDS || "")
+    .split(/[,\s]+/)
+    .filter(Boolean);
+  if (adminUids.length === 0) {
+    return {
+      response: jsonResponse({ error: "A lista de administradores não está configurada." }, 503, corsHeaders),
+    };
+  }
+  if (!adminUids.includes(authorization.user.sub)) {
+    return {
+      response: jsonResponse({ error: "Não tens permissão para gerir produtos." }, 403, corsHeaders),
+    };
+  }
+
+  return { user: authorization.user };
+}
+
+async function getProducts(env, siteOrigin) {
+  if (!env.x2scale_orders) {
+    throw new Error("Base de dados de produtos não configurada.");
+  }
+
+  const result = await env.x2scale_orders.prepare(
+    `SELECT product_json
+     FROM products
+     WHERE site_origin = ?1
+     ORDER BY CASE WHEN product_id GLOB '[0-9]*' THEN 0 ELSE 1 END,
+              CAST(product_id AS INTEGER),
+              product_id`
+  ).bind(siteOrigin).all();
+
+  return result.results.map((row) => JSON.parse(row.product_json));
+}
+
+function isValidProductPrice(value) {
+  return typeof value === "string"
+    && /^\d+(?:[,.]\d{1,2})?\s*€?$/.test(value.trim());
+}
+
+function normalizeProduct(data, productId) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("Os dados do produto são inválidos.");
+  }
+  if (typeof data.name !== "string" || !data.name.trim() || data.name.length > 160) {
+    throw new Error("O nome do produto é obrigatório e deve ter até 160 caracteres.");
+  }
+  if (!isValidProductPrice(data.price)) {
+    throw new Error("O preço deve ser válido, por exemplo 19,99€.");
+  }
+  if (data.category != null && (typeof data.category !== "string" || data.category.length > 100)) {
+    throw new Error("A categoria deve ter até 100 caracteres.");
+  }
+  if (data.description != null
+    && (typeof data.description !== "string" || data.description.length > 10000)) {
+    throw new Error("A descrição deve ter até 10000 caracteres.");
+  }
+
+  const product = {
+    id: productId,
+    url: `item.html?item=${encodeURIComponent(productId)}`,
+    name: data.name.trim(),
+    price: data.price.trim(),
+    description: typeof data.description === "string" ? data.description : "",
+  };
+  if (typeof data.category === "string" && data.category.trim()) {
+    product.category = data.category.trim();
+  }
+  if (Number.isInteger(data.golf)) {
+    product.golf = data.golf;
+  }
+
+  for (const key of ["image", "image2", "image3", "image4"]) {
+    const value = data[key];
+    if (value == null || value === "") {
+      continue;
+    }
+    if (typeof value !== "string" || value.length > 2048
+      || value.startsWith("//")
+      || (!/^https?:\/\//i.test(value) && value.includes(":"))) {
+      throw new Error(`O caminho de ${key} não é válido.`);
+    }
+    product[key] = value;
+  }
+  if (!product.image) {
+    throw new Error("Adiciona pelo menos uma imagem ao produto.");
+  }
+
+  if (data.select != null) {
+    if (typeof data.select !== "object" || Array.isArray(data.select)) {
+      throw new Error("As opções do produto são inválidas.");
+    }
+    const label = typeof data.select.label === "string" ? data.select.label.trim() : "";
+    const options = data.select.options;
+    if (!label || label.length > 100 || !Array.isArray(options) || options.length === 0 || options.length > 100) {
+      throw new Error("Indica um rótulo e pelo menos uma opção para o produto.");
+    }
+    const usedIds = new Set();
+    product.select = {
+      label,
+      options: options.map((option, index) => {
+        if (!option || typeof option !== "object"
+          || typeof option.name !== "string"
+          || !option.name.trim()
+          || option.name.length > 100) {
+          throw new Error(`O nome da opção ${index + 1} é inválido.`);
+        }
+        const optionId = option.id == null || option.id === "" ? String(index + 1) : String(option.id);
+        if (usedIds.has(optionId)) {
+          throw new Error("Os IDs das opções devem ser únicos.");
+        }
+        usedIds.add(optionId);
+        const normalizedOption = { id: optionId, name: option.name.trim() };
+        if (option.price != null && option.price !== "") {
+          const optionPrice = String(option.price).trim();
+          if (!isValidProductPrice(optionPrice)) {
+            throw new Error(`O preço da opção ${index + 1} não é válido.`);
+          }
+          normalizedOption.price = optionPrice;
+        }
+        return normalizedOption;
+      }),
+    };
+  }
+
+  return product;
+}
+
+function getImageExtension(contentType) {
+  const extensions = {
+    "image/avif": "avif",
+    "image/gif": "gif",
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+  };
+  return extensions[contentType] || null;
+}
+
+async function handleProductImage(request, env, corsHeaders) {
+  let key;
+  try {
+    key = decodeURIComponent(new URL(request.url).pathname.slice("/product-images/".length));
+  } catch {
+    return jsonResponse({ error: "Imagem não encontrada." }, 404, corsHeaders);
+  }
+  if (!/^products\/[0-9a-f-]+\.(?:avif|gif|jpg|png|webp)$/i.test(key)) {
+    return jsonResponse({ error: "Imagem não encontrada." }, 404, corsHeaders);
+  }
+  if (!env.PRODUCT_IMAGES) {
+    return jsonResponse({ error: "Armazenamento de imagens não configurado." }, 503, corsHeaders);
+  }
+
+  const object = await env.PRODUCT_IMAGES.get(key);
+  if (!object) {
+    return jsonResponse({ error: "Imagem não encontrada." }, 404, corsHeaders);
+  }
+
+  const headers = new Headers(corsHeaders);
+  object.writeHttpMetadata(headers);
+  headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  headers.set("ETag", object.httpEtag);
+  headers.set("X-Content-Type-Options", "nosniff");
+  return new Response(object.body, { headers });
+}
+
+async function readProductForm(request) {
+  const formData = await request.formData();
+  const serializedProduct = formData.get("product");
+  if (typeof serializedProduct !== "string") {
+    throw new Error("Os dados do produto estão em falta.");
+  }
+
+  let data;
+  try {
+    data = JSON.parse(serializedProduct);
+  } catch {
+    throw new Error("Os dados do produto não são JSON válido.");
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("Os dados do produto são inválidos.");
+  }
+  const files = [];
+  for (const key of ["image", "image2", "image3", "image4"]) {
+    const value = formData.get(key);
+    if (value && typeof value !== "string" && value.size > 0) {
+      if (!getImageExtension(value.type) || value.size > 10 * 1024 * 1024) {
+        throw new Error("Cada imagem deve ser JPG, PNG, GIF, WebP ou AVIF e ter até 10 MB.");
+      }
+      files.push({ key, file: value });
+    }
+  }
+  return { data, files };
+}
+
+async function handleSaveProduct(request, env, siteConfig, corsHeaders, productId) {
+  if (!env.x2scale_orders) {
+    return jsonResponse({ error: "Base de dados de produtos não configurada." }, 503, corsHeaders);
+  }
+
+  let data;
+  let files;
+  try {
+    ({ data, files } = await readProductForm(request));
+  } catch (error) {
+    return jsonResponse({ error: error.message || "Formulário inválido." }, 400, corsHeaders);
+  }
+
+  const isNewProduct = !productId;
+  if (isNewProduct) {
+    productId = crypto.randomUUID();
+  } else {
+    const existing = await env.x2scale_orders.prepare(
+      "SELECT product_id FROM products WHERE site_origin = ?1 AND product_id = ?2"
+    ).bind(siteConfig.siteOrigin, productId).first();
+    if (!existing) {
+      return jsonResponse({ error: "Produto não encontrado." }, 404, corsHeaders);
+    }
+  }
+
+  files.forEach(({ key }) => {
+    data[key] = "pending-upload";
+  });
+
+  let product;
+  try {
+    product = normalizeProduct(data, productId);
+  } catch (error) {
+    return jsonResponse({ error: error.message || "Dados do produto inválidos." }, 400, corsHeaders);
+  }
+
+  if (files.length > 0 && !env.PRODUCT_IMAGES) {
+    return jsonResponse({ error: "Armazenamento de imagens não configurado." }, 503, corsHeaders);
+  }
+
+  const uploadedKeys = [];
+  try {
+    for (const { key, file } of files) {
+      const extension = getImageExtension(file.type);
+      const objectKey = `products/${crypto.randomUUID()}.${extension}`;
+      await env.PRODUCT_IMAGES.put(objectKey, file.stream(), {
+        httpMetadata: { contentType: file.type },
+      });
+      uploadedKeys.push(objectKey);
+      product[key] = `${new URL(request.url).origin}/product-images/${objectKey}`;
+    }
+
+    await env.x2scale_orders.prepare(
+      `INSERT INTO products (site_origin, product_id, product_json, updated_at)
+       VALUES (?1, ?2, ?3, ?4)
+       ON CONFLICT(site_origin, product_id) DO UPDATE SET
+         product_json = excluded.product_json,
+         updated_at = excluded.updated_at`
+    ).bind(
+      siteConfig.siteOrigin,
+      productId,
+      JSON.stringify(product),
+      new Date().toISOString()
+    ).run();
+
+    return jsonResponse({ product }, isNewProduct ? 201 : 200, corsHeaders);
+  } catch (error) {
+    try {
+      await Promise.all(uploadedKeys.map((key) => env.PRODUCT_IMAGES.delete(key)));
+    } catch (cleanupError) {
+      console.error("Não foi possível limpar as imagens de um produto não guardado:", cleanupError);
+    }
+    console.error("Erro ao guardar produto:", error);
+    return jsonResponse({ error: "Não foi possível guardar o produto." }, 500, corsHeaders);
+  }
+}
+
 function getSiteConfig(origin, env) {
   const sites = {
     "https://vazerk.com": {
       stripeKey: env.vazerk,
       projectId: env.FIREBASE_PROJECT_ID,
+      siteOrigin: "https://vazerk.com",
     },
     "https://rafapage.com": {
       stripeKey: env.rafapage,
       projectId: env.FIREBASE_PROJECT_ID_2,
+      siteOrigin: "https://rafapage.com",
     },
   };
   return sites[origin] || null;
@@ -122,7 +407,7 @@ function getSiteConfig(origin, env) {
 function getCorsHeaders(origin) {
   return {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Cache-Control": "no-store",
     "Vary": "Origin",
@@ -178,11 +463,23 @@ async function handleCreateCheckout(request, env, origin, siteConfig, user, cors
     return jsonResponse({ error: "Carrinho vazio." }, 400, corsHeaders);
   }
 
-  const itemsResponse = await fetch(`${origin}/items.json`);
-  if (!itemsResponse.ok) {
+  let catalog;
+  try {
+    if (!env.x2scale_orders) {
+      throw new Error("Base de dados de produtos não configurada.");
+    }
+    catalog = await getProducts(env, siteConfig.siteOrigin);
+    if (catalog.length === 0 && siteConfig.siteOrigin !== "https://vazerk.com") {
+      const itemsResponse = await fetch(`${origin}/items.json`);
+      if (!itemsResponse.ok) {
+        throw new Error("Erro ao carregar produtos estáticos.");
+      }
+      catalog = await itemsResponse.json();
+    }
+  } catch (error) {
+    console.error("Erro ao carregar catálogo para checkout:", error);
     return jsonResponse({ error: "Erro ao carregar produtos." }, 500, corsHeaders);
   }
-  const catalog = await itemsResponse.json();
 
   const lineItems = [];
   for (const item of items) {
@@ -318,6 +615,16 @@ async function handleGetOrders(env, siteConfig, user, corsHeaders) {
   } catch (error) {
     console.error("Erro ao consultar pedidos:", error);
     return jsonResponse({ error: "Não foi possível carregar os pedidos." }, 500, corsHeaders);
+  }
+}
+
+async function handleGetProducts(env, siteConfig, corsHeaders) {
+  try {
+    const products = await getProducts(env, siteConfig.siteOrigin);
+    return jsonResponse({ products }, 200, corsHeaders);
+  } catch (error) {
+    console.error("Erro ao consultar produtos:", error);
+    return jsonResponse({ error: "Não foi possível carregar os produtos." }, 500, corsHeaders);
   }
 }
 
@@ -528,6 +835,10 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    if (url.pathname.startsWith("/product-images/") && request.method === "GET") {
+      return handleProductImage(request, env, new Headers({ "Cache-Control": "no-store" }));
+    }
+
     if (url.pathname === "/stripe-webhook") {
       if (request.method !== "POST") {
         return new Response("Method not allowed", { status: 405 });
@@ -536,10 +847,19 @@ export default {
     }
 
     const origin = request.headers.get("Origin");
+    const isLocalProductRequest = [
+      "/products",
+      "/admin/products",
+    ].includes(url.pathname)
+      || /^\/admin\/products\/[^/]+$/.test(url.pathname);
     const isLocalOrdersRequest = url.pathname === "/orders"
       && origin === "http://localhost:5501";
+    const isLocalAdminRequest = isLocalProductRequest
+      && origin === "http://localhost:5501";
     const siteConfig = getSiteConfig(origin, env)
-      || (isLocalOrdersRequest ? getSiteConfig("https://vazerk.com", env) : null);
+      || (isLocalOrdersRequest || isLocalAdminRequest
+        ? getSiteConfig("https://vazerk.com", env)
+        : null);
     if (!siteConfig) {
       return Response.json({ error: "Site não autorizado." }, { status: 403 });
     }
@@ -559,6 +879,33 @@ export default {
         );
       }
       return handleGetOrders(env, siteConfig, authorization.user, corsHeaders);
+    }
+
+    if (url.pathname === "/products" && request.method === "GET") {
+      return handleGetProducts(env, siteConfig, corsHeaders);
+    }
+
+    if (url.pathname === "/admin/products" && request.method === "POST") {
+      const authorization = await authorizeAdmin(request, siteConfig, env, corsHeaders);
+      if (authorization.response) {
+        return authorization.response;
+      }
+      return handleSaveProduct(request, env, siteConfig, corsHeaders, null);
+    }
+
+    const productIdMatch = url.pathname.match(/^\/admin\/products\/([^/]+)$/);
+    if (productIdMatch && request.method === "PUT") {
+      const authorization = await authorizeAdmin(request, siteConfig, env, corsHeaders);
+      if (authorization.response) {
+        return authorization.response;
+      }
+      let productId;
+      try {
+        productId = decodeURIComponent(productIdMatch[1]);
+      } catch {
+        return jsonResponse({ error: "ID de produto inválido." }, 400, corsHeaders);
+      }
+      return handleSaveProduct(request, env, siteConfig, corsHeaders, productId);
     }
 
     if (url.pathname === "/" && request.method === "POST") {

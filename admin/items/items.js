@@ -53,18 +53,11 @@
         return;
     }
 
-    fetch("/items.json")
-        .then(function (response) {
-            if (!response.ok) {
-                throw new Error("Could not load items.json: " + response.status);
-            }
-            return response.json();
-        })
-        .then(function (items) {
-            if (!Array.isArray(items)) {
-                throw new Error("items.json must contain a list of products.");
-            }
-
+    function loadProducts() {
+        if (!window.VazerkProductsApi) {
+            return Promise.reject(new Error("Product API is unavailable."));
+        }
+        return window.VazerkProductsApi.getProducts().then(function (items) {
             productsList.replaceChildren();
             items.forEach(function (item) {
                 if (!item || item.id === undefined || item.id === null) {
@@ -72,10 +65,16 @@
                 }
                 productsList.appendChild(createProductItem(item));
             });
-        })
-        .catch(function (error) {
+        });
+    }
+
+    window.VazerkReloadAdminProducts = function () {
+        return loadProducts().catch(function (error) {
             loadError.hidden = false;
             loadError.textContent = "Could not load products. Please try again later.";
             console.error("Could not load admin products:", error);
         });
+    };
+
+    window.VazerkReloadAdminProducts();
 })();

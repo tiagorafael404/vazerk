@@ -154,18 +154,24 @@
 
   function loadProductItemsFromJson() {
     var itemsUrl = getItemsJsonUrl();
+    var usesProductApi = window.location.origin === "https://vazerk.com"
+      || (window.location.hostname === "localhost" && window.location.port === "5501");
     var pathName = window.location.pathname.toLowerCase();
     var isIndexPage = pathName === "/" || pathName.endsWith("/index.html") || pathName.endsWith("index.html");
 
-    fetch(itemsUrl)
+    fetch(usesProductApi ? "https://x2scale.tiagorgc2002.workers.dev/products" : itemsUrl)
       .then(function (response) {
         if (!response.ok) {
-          throw new Error("Nao foi possivel carregar items.json: " + response.status);
+          throw new Error("Nao foi possivel carregar o catalogo: " + response.status);
         }
 
         return response.json();
       })
-      .then(function (items) {
+      .then(function (result) {
+        var items = usesProductApi ? result.products : result;
+        if (!Array.isArray(items)) {
+          throw new Error("O catalogo de produtos tem um formato invalido.");
+        }
         var itemsById = new Map();
         var itemsByUrl = new Map();
         var currentGolf = window.location.pathname.includes("golf3") ? 3
@@ -203,6 +209,18 @@
           }
 
           return Number(a.id || 0) - Number(b.id || 0);
+        }
+
+        function compareById(a, b) {
+          var idA = Number(a && a.id);
+          var idB = Number(b && b.id);
+          if (Number.isFinite(idA) && Number.isFinite(idB)) {
+            return idA - idB;
+          }
+          if (Number.isFinite(idA) !== Number.isFinite(idB)) {
+            return Number.isFinite(idA) ? -1 : 1;
+          }
+          return String(a && a.id || "").localeCompare(String(b && b.id || ""));
         }
 
         function fillProductLi(li, item) {
@@ -249,9 +267,7 @@
         if (isIndexPage && productsContainer) {
           var orderedItems = filteredItems
             .slice()
-            .sort(function (a, b) {
-              return Number(a.id || 0) - Number(b.id || 0);
-            });
+            .sort(compareById);
 
           productsContainer.innerHTML = "";
 
@@ -564,7 +580,7 @@
       })
       .catch(function (error) {
         removeGalleryItemsWithoutBackground();
-        console.error("Erro ao carregar items.json:", error);
+        console.error("Erro ao carregar o catálogo:", error);
       });
   }
 

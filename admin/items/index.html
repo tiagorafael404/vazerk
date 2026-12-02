@@ -353,7 +353,7 @@
                         <div class="image-row">
                             <div class="item-field">
                                 <label for="item-image-1">Image 1</label>
-                                <input class="image-input" id="item-image-1" name="image" type="file" accept="image/*">
+                                <input class="image-input" id="item-image-1" name="image" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/avif">
                                 <img class="image-preview" alt="Preview of image 1" hidden>
                             </div>
                             <button class="image-remove" type="button" aria-label="Remove image 1">Remove</button>
@@ -362,7 +362,7 @@
                             <div class="image-row">
                                 <div class="item-field">
                                     <label class="image-label">Image</label>
-                                    <input class="image-input" type="file" accept="image/*">
+                                    <input class="image-input" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/avif">
                                     <img class="image-preview" alt="Product image preview" hidden>
                                 </div>
                                 <button class="image-remove" type="button">Remove</button>
@@ -370,7 +370,7 @@
                         </template>
                     </div>
                     <button class="image-add" id="add-image" type="button">Add another image</button>
-                    <p class="item-form-note">Select up to 4 images. Choosing an image adds another image field automatically. Image upload will be connected later.</p>
+                    <p class="item-form-note">Select up to 4 JPG, PNG, GIF, WebP or AVIF images (maximum 10 MB each). Choosing an image adds another image field automatically.</p>
                 </section>
 
                 <fieldset class="item-options">
@@ -405,8 +405,9 @@
                 </fieldset>
 
                 <p class="item-form-note">The item ID and product page URL will be generated when product saving is implemented.</p>
+                <p class="item-form-note" id="create-status" role="status" aria-live="polite"></p>
                 <div class="item-form-actions">
-                    <button class="item-save" type="button" disabled>Save item (coming soon)</button>
+                    <button class="item-save" type="submit">Create item</button>
                     <button class="items-action" type="button" data-items-view="list">Cancel</button>
                 </div>
             </form>
@@ -563,8 +564,62 @@
                 }
             });
             document.getElementById("add-option").addEventListener("click", addOptionRow);
-            document.querySelector(".item-form").addEventListener("submit", function (event) {
+            document.querySelector(".item-form").addEventListener("submit", async function (event) {
                 event.preventDefault();
+                var form = event.currentTarget;
+                var status = document.getElementById("create-status");
+                var saveButton = form.querySelector(".item-save");
+                var imageFiles = {};
+                var selectedImageNumber = 0;
+                var product = {
+                    name: document.getElementById("item-name").value.trim(),
+                    price: Number(document.getElementById("item-price").value).toFixed(2).replace(".", ",") + "€",
+                    description: document.getElementById("item-description").value.trim()
+                };
+                var category = document.getElementById("item-category").value.trim();
+                if (category) {
+                    product.category = category;
+                }
+
+                imageList.querySelectorAll(".image-row").forEach(function (row) {
+                    var input = row.querySelector(".image-input");
+                    if (input.files.length > 0) {
+                        selectedImageNumber += 1;
+                        imageFiles[selectedImageNumber === 1 ? "image" : "image" + selectedImageNumber] = input.files[0];
+                    }
+                });
+
+                if (optionsToggle.checked) {
+                    var options = Array.from(optionList.querySelectorAll(".option-row")).map(function (row, index) {
+                        return {
+                            id: String(index + 1),
+                            name: row.querySelector(".option-name").value.trim(),
+                            price: row.querySelector(".option-price").value.trim()
+                        };
+                    });
+                    if (options.length === 0 || options.some(function (option) { return !option.name; })) {
+                        status.textContent = "Adiciona pelo menos uma opção e preenche o nome de cada uma.";
+                        return;
+                    }
+                    product.select = {
+                        label: document.getElementById("option-label").value.trim(),
+                        options: options
+                    };
+                }
+
+                status.textContent = "A guardar o produto...";
+                saveButton.disabled = true;
+                try {
+                    if (!window.VazerkProductsApi) {
+                        throw new Error("O serviço de produtos não está disponível.");
+                    }
+                    var result = await window.VazerkProductsApi.saveProduct(null, product, imageFiles);
+                    window.location.href = "/admin/items/edit.html?item=" + encodeURIComponent(result.product.id);
+                } catch (error) {
+                    status.textContent = error.message || "Não foi possível guardar o produto.";
+                } finally {
+                    saveButton.disabled = false;
+                }
             });
             showView("list");
         })();
@@ -573,6 +628,7 @@
     <script src="/firebase-config.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="/admin/items/items-api.js"></script>
     <script src="/admin/items/items.js"></script>
     <script src="/navbar.js"></script>
 </body>

@@ -263,5 +263,33 @@
         }
       ]
     }
+  },
+  {
+    "id": 11,
+    "name": "Black Graphic Crewneck Sweatshirt",
+    "price": "27,99€",
+    "image": "p/p3/photo.png",
+    "image2": "p/p10/photo2.jpg",
+    "image3": "p/p11/photo3.jpg",
+    "image4": "p/p11/photo4.jpg",
+    "url": "item.html?item=11",
+    "description": "cock long-sleeve crewneck sweatshirt with a bold white graphic across the front. Its simple color palette makes the front print stand out. Available in sizes S, M, and L.",
+    "select": {
+      "label": "Select Size",
+      "options": [
+        {
+          "id": 1,
+          "name": "S"
+        },
+        {
+          "id": 2,
+          "name": "M"
+        },
+        {
+          "id": 3,
+          "name": "L"
+        }
+      ]
+    }
   }
 ]

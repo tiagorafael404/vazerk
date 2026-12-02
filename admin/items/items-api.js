@@ -1,0 +1,66 @@
+(function () {
+    var endpoint = "https://x2scale.tiagorgc2002.workers.dev";
+
+    async function getIdToken() {
+        var auth = window.VazerkFirebaseAuth
+            || (window.firebase && window.firebase.apps.length ? window.firebase.auth() : null);
+        var user = auth && auth.currentUser;
+        if (!user) {
+            throw new Error("Inicia sessão antes de gerir produtos.");
+        }
+        return user.getIdToken();
+    }
+
+    async function readResponse(response) {
+        var data;
+        try {
+            data = await response.json();
+        } catch (error) {
+            throw new Error("O serviço de produtos devolveu uma resposta inválida.");
+        }
+        if (!response.ok) {
+            throw new Error(data.error || "Não foi possível concluir a operação.");
+        }
+        return data;
+    }
+
+    async function getProducts() {
+        var response = await fetch(endpoint + "/products");
+        var data = await readResponse(response);
+        if (!Array.isArray(data.products)) {
+            throw new Error("O serviço de produtos devolveu uma lista inválida.");
+        }
+        return data.products;
+    }
+
+    async function saveProduct(productId, product, files) {
+        var token = await getIdToken();
+        var formData = new FormData();
+        formData.append("product", JSON.stringify(product));
+        Object.keys(files || {}).forEach(function (key) {
+            if (files[key]) {
+                formData.append(key, files[key], files[key].name);
+            }
+        });
+
+        var isNewProduct = productId === null || productId === undefined;
+        var url = endpoint + "/admin/products";
+        var method = "POST";
+        if (!isNewProduct) {
+            url += "/" + encodeURIComponent(productId);
+            method = "PUT";
+        }
+
+        var response = await fetch(url, {
+            method: method,
+            headers: { Authorization: "Bearer " + token },
+            body: formData,
+        });
+        return readResponse(response);
+    }
+
+    window.VazerkProductsApi = {
+        getProducts: getProducts,
+        saveProduct: saveProduct,
+    };
+})();
