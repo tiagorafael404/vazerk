@@ -111,7 +111,7 @@
                 addImageRow(item[key]);
             }
         });
-        if (imageList.children.length === 0) {
+        if (imageList.querySelectorAll(".edit-image-row").length === 0) {
             addImageRow("");
         }
         imageAddButton.addEventListener("click", function () {
@@ -132,7 +132,7 @@
         });
         optionsToggle.addEventListener("change", function () {
             optionFields.hidden = !optionsToggle.checked;
-            if (optionsToggle.checked && optionList.children.length === 0) {
+            if (optionsToggle.checked && optionList.querySelectorAll(".edit-option-row").length === 0) {
                 addOptionRow(null);
             }
         });

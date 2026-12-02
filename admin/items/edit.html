@@ -270,21 +270,21 @@
 
             <section class="edit-images" aria-labelledby="images-title">
                 <h2 id="images-title">Product images</h2>
-                <div id="image-list"></div>
+                <div id="image-list">
+                    <template id="image-row-template">
+                        <div class="edit-image-row">
+                            <div class="edit-field">
+                                <label class="image-label">Image path</label>
+                                <input class="image-path" type="text" autocomplete="off" placeholder="p/product/photo.jpg">
+                                <img class="image-preview" alt="Product image preview" hidden>
+                            </div>
+                            <button class="edit-remove image-remove" type="button">Remove</button>
+                        </div>
+                    </template>
+                </div>
                 <button class="edit-add" id="add-image" type="button">Add image</button>
                 <p class="edit-note">Edit an image path or URL. Up to 4 images are supported. Image upload and saving are not connected yet.</p>
             </section>
-
-            <template id="image-row-template">
-                <div class="edit-image-row">
-                    <div class="edit-field">
-                        <label class="image-label">Image path</label>
-                        <input class="image-path" type="text" autocomplete="off" placeholder="p/product/photo.jpg">
-                        <img class="image-preview" alt="Product image preview" hidden>
-                    </div>
-                    <button class="edit-remove image-remove" type="button">Remove</button>
-                </div>
-            </template>
 
             <fieldset class="edit-options">
                 <legend>Item options</legend>
@@ -297,25 +297,25 @@
                         <label for="option-label">Options label</label>
                         <input id="option-label" name="optionLabel" type="text" placeholder="e.g. Select Size">
                     </div>
-                    <div id="option-list"></div>
+                    <div id="option-list">
+                        <template id="option-row-template">
+                            <div class="edit-option-row">
+                                <input class="option-id" type="hidden">
+                                <div class="edit-field">
+                                    <label class="option-name-label">Option name</label>
+                                    <input class="option-name" type="text" placeholder="e.g. Medium">
+                                </div>
+                                <div class="edit-field">
+                                    <label class="option-price-label">Price (EUR, optional)</label>
+                                    <input class="option-price" type="text" placeholder="Use item price">
+                                </div>
+                                <button class="edit-remove option-remove" type="button">Remove</button>
+                            </div>
+                        </template>
+                    </div>
                     <button class="edit-add" id="add-option" type="button">Add option</button>
                 </div>
             </fieldset>
-
-            <template id="option-row-template">
-                <div class="edit-option-row">
-                    <input class="option-id" type="hidden">
-                    <div class="edit-field">
-                        <label class="option-name-label">Option name</label>
-                        <input class="option-name" type="text" placeholder="e.g. Medium">
-                    </div>
-                    <div class="edit-field">
-                        <label class="option-price-label">Price (EUR, optional)</label>
-                        <input class="option-price" type="text" placeholder="Use item price">
-                    </div>
-                    <button class="edit-remove option-remove" type="button">Remove</button>
-                </div>
-            </template>
 
             <p class="edit-note">Changes can be made in these fields, but saving will be available when a secure product API is connected.</p>
             <div class="edit-actions">
