@@ -167,6 +167,12 @@ function isValidProductId(value) {
     && /^[A-Za-z0-9_-]+$/.test(value);
 }
 
+function isSequentialProductId(value) {
+  return typeof value === "string"
+    && /^\d{2,}$/.test(value)
+    && Number.isSafeInteger(Number(value));
+}
+
 function normalizeProduct(data, productId) {
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     throw new Error("Os dados do produto são inválidos.");
@@ -255,6 +261,53 @@ function normalizeProduct(data, productId) {
   return product;
 }
 
+async function reserveProductId(env, siteOrigin) {
+  const updatedAt = new Date().toISOString();
+  await env.x2scale_orders.prepare(
+    `INSERT OR IGNORE INTO product_id_sequence (site_origin, last_number, updated_at)
+     SELECT ?1,
+       COALESCE(MAX(CASE
+         WHEN product_id <> '' AND product_id NOT GLOB '*[^0-9]*'
+         THEN CAST(product_id AS INTEGER)
+       END), 0),
+       ?2
+     FROM products
+     WHERE site_origin = ?1`
+  ).bind(siteOrigin, updatedAt).run();
+
+  const sequence = await env.x2scale_orders.prepare(
+    `UPDATE product_id_sequence
+     SET last_number = last_number + 1, updated_at = ?2
+     WHERE site_origin = ?1
+     RETURNING last_number`
+  ).bind(siteOrigin, updatedAt).first();
+  const lastNumber = sequence && Number(sequence.last_number);
+  if (!Number.isSafeInteger(lastNumber) || lastNumber < 1) {
+    throw new Error("Não foi possível reservar um ID para o produto.");
+  }
+
+  const productId = String(lastNumber).padStart(2, "0");
+  await env.x2scale_orders.prepare(
+    `INSERT INTO product_id_reservations (site_origin, product_id, created_at)
+     VALUES (?1, ?2, ?3)`
+  ).bind(siteOrigin, productId, updatedAt).run();
+  return productId;
+}
+
+async function handleReserveProductId(env, siteConfig, corsHeaders) {
+  if (!env.x2scale_orders) {
+    return jsonResponse({ error: "Base de dados de produtos não configurada." }, 503, corsHeaders);
+  }
+
+  try {
+    const productId = await reserveProductId(env, siteConfig.siteOrigin);
+    return jsonResponse({ productId }, 201, corsHeaders);
+  } catch (error) {
+    console.error("Erro ao reservar ID do produto:", error);
+    return jsonResponse({ error: "Não foi possível reservar um ID para o produto." }, 500, corsHeaders);
+  }
+}
+
 async function handleSaveProduct(request, env, siteConfig, corsHeaders, productId) {
   if (!env.x2scale_orders) {
     return jsonResponse({ error: "Base de dados de produtos não configurada." }, 503, corsHeaders);
@@ -270,18 +323,21 @@ async function handleSaveProduct(request, env, siteConfig, corsHeaders, productI
   const isNewProduct = !productId;
   if (isNewProduct) {
     const requestedId = data && data.id;
-    if (requestedId == null) {
-      productId = crypto.randomUUID();
-    } else if (!isValidProductId(requestedId)) {
+    if (!isSequentialProductId(requestedId)) {
       return jsonResponse({ error: "ID de produto inválido." }, 400, corsHeaders);
-    } else {
-      productId = requestedId;
-      const existing = await env.x2scale_orders.prepare(
-        "SELECT product_id FROM products WHERE site_origin = ?1 AND product_id = ?2"
-      ).bind(siteConfig.siteOrigin, productId).first();
-      if (existing) {
-        return jsonResponse({ error: "Já existe um produto com este ID." }, 409, corsHeaders);
-      }
+    }
+    productId = requestedId;
+    const existing = await env.x2scale_orders.prepare(
+      "SELECT product_id FROM products WHERE site_origin = ?1 AND product_id = ?2"
+    ).bind(siteConfig.siteOrigin, productId).first();
+    if (existing) {
+      return jsonResponse({ error: "Já existe um produto com este ID." }, 409, corsHeaders);
+    }
+    const reservation = await env.x2scale_orders.prepare(
+      "SELECT product_id FROM product_id_reservations WHERE site_origin = ?1 AND product_id = ?2"
+    ).bind(siteConfig.siteOrigin, productId).first();
+    if (!reservation) {
+      return jsonResponse({ error: "O ID do produto não foi reservado." }, 409, corsHeaders);
     }
   } else {
     const existing = await env.x2scale_orders.prepare(
@@ -300,20 +356,38 @@ async function handleSaveProduct(request, env, siteConfig, corsHeaders, productI
   }
 
   try {
-    const saveStatement = isNewProduct
-      ? `INSERT INTO products (site_origin, product_id, product_json, updated_at)
-         VALUES (?1, ?2, ?3, ?4)`
-      : `INSERT INTO products (site_origin, product_id, product_json, updated_at)
+    const updatedAt = new Date().toISOString();
+    if (isNewProduct) {
+      const results = await env.x2scale_orders.batch([
+        env.x2scale_orders.prepare(
+          `INSERT INTO products (site_origin, product_id, product_json, updated_at)
+           SELECT ?1, ?2, ?3, ?4
+           WHERE EXISTS (
+             SELECT 1 FROM product_id_reservations
+             WHERE site_origin = ?1 AND product_id = ?2
+           )`
+        ).bind(siteConfig.siteOrigin, productId, JSON.stringify(product), updatedAt),
+        env.x2scale_orders.prepare(
+          "DELETE FROM product_id_reservations WHERE site_origin = ?1 AND product_id = ?2"
+        ).bind(siteConfig.siteOrigin, productId),
+      ]);
+      if (!results[0] || results[0].meta.changes !== 1) {
+        return jsonResponse({ error: "O ID do produto já não está reservado." }, 409, corsHeaders);
+      }
+    } else {
+      await env.x2scale_orders.prepare(
+        `INSERT INTO products (site_origin, product_id, product_json, updated_at)
          VALUES (?1, ?2, ?3, ?4)
          ON CONFLICT(site_origin, product_id) DO UPDATE SET
            product_json = excluded.product_json,
-           updated_at = excluded.updated_at`;
-    await env.x2scale_orders.prepare(saveStatement).bind(
-      siteConfig.siteOrigin,
-      productId,
-      JSON.stringify(product),
-      new Date().toISOString()
-    ).run();
+           updated_at = excluded.updated_at`
+      ).bind(
+        siteConfig.siteOrigin,
+        productId,
+        JSON.stringify(product),
+        updatedAt
+      ).run();
+    }
 
     return jsonResponse({ product }, isNewProduct ? 201 : 200, corsHeaders);
   } catch (error) {
@@ -365,6 +439,27 @@ async function reserveProductImageNumber(env, productId) {
     throw new Error("Não foi possível reservar um número para a imagem.");
   }
   return number;
+}
+
+async function releaseProductImageNumber(env, productId, number) {
+  const sequenceKey = `github-product-images:${productId}`;
+  if (number === 1) {
+    await env.x2scale_orders.prepare(
+      "DELETE FROM product_image_sequence WHERE sequence_key = ?1 AND last_number = ?2"
+    ).bind(sequenceKey, number).run();
+    return;
+  }
+
+  await env.x2scale_orders.prepare(
+    `UPDATE product_image_sequence
+     SET last_number = ?2, updated_at = ?3
+     WHERE sequence_key = ?1 AND last_number = ?4`
+  ).bind(
+    sequenceKey,
+    number - 1,
+    new Date().toISOString(),
+    number
+  ).run();
 }
 
 function getProductImageExtension(mimeType) {
@@ -438,6 +533,23 @@ async function handleUploadProductImage(request, env, siteConfig, corsHeaders) {
   if (!isValidProductId(productId)) {
     return jsonResponse({ error: "ID de produto inválido." }, 400, corsHeaders);
   }
+  let uploadTarget;
+  try {
+    uploadTarget = await env.x2scale_orders.prepare(
+      `SELECT product_id FROM products
+       WHERE site_origin = ?1 AND product_id = ?2
+       UNION ALL
+       SELECT product_id FROM product_id_reservations
+       WHERE site_origin = ?1 AND product_id = ?2
+       LIMIT 1`
+    ).bind(siteConfig.siteOrigin, productId).first();
+  } catch (error) {
+    console.error("Erro ao validar o produto antes do upload:", error);
+    return jsonResponse({ error: "Não foi possível validar o produto para o upload." }, 500, corsHeaders);
+  }
+  if (!uploadTarget) {
+    return jsonResponse({ error: "O produto não existe nem tem um ID reservado." }, 404, corsHeaders);
+  }
 
   const mimeType = String(file.type || "").toLowerCase();
   const extension = getProductImageExtension(mimeType);
@@ -483,12 +595,14 @@ async function handleUploadProductImage(request, env, siteConfig, corsHeaders) {
         continue;
       }
 
-      console.error("Erro do GitHub ao guardar imagem:", response.status, await response.text());
       if (response.status === 401 || response.status === 403) {
+        console.error("Erro do GitHub ao guardar imagem:", response.status, await response.text());
+        await releaseProductImageNumber(env, productId, number);
         return jsonResponse({
           error: "O GitHub recusou o acesso. Verifica as permissões do segredo GITHUB_TOKEN.",
         }, 502, corsHeaders);
       }
+      console.error("Erro do GitHub ao guardar imagem:", response.status, await response.text());
       return jsonResponse({
         error: `O GitHub não conseguiu guardar a imagem (HTTP ${response.status}).`,
       }, 502, corsHeaders);
@@ -962,6 +1076,7 @@ export default {
     const origin = request.headers.get("Origin");
     const isLocalProductRequest = [
       "/products",
+      "/admin/product-ids",
       "/admin/products",
       "/admin/product-images",
     ].includes(url.pathname)
@@ -997,6 +1112,14 @@ export default {
 
     if (url.pathname === "/products" && request.method === "GET") {
       return handleGetProducts(env, siteConfig, corsHeaders);
+    }
+
+    if (url.pathname === "/admin/product-ids" && request.method === "POST") {
+      const authorization = await authorizeAdmin(request, siteConfig, env, corsHeaders);
+      if (authorization.response) {
+        return authorization.response;
+      }
+      return handleReserveProductId(env, siteConfig, corsHeaders);
     }
 
     if (url.pathname === "/admin/product-images" && request.method === "POST") {

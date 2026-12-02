@@ -43,6 +43,23 @@
         return data.products;
     }
 
+    async function reserveProductId() {
+        var token = await getIdToken();
+        var response = await fetch(endpoint + "/admin/product-ids", {
+            method: "POST",
+            headers: {
+                Authorization: "Bearer " + token,
+            },
+        });
+        var data = await readResponse(response);
+        if (typeof data.productId !== "string"
+            || !/^\d{2,}$/.test(data.productId)
+            || !Number.isSafeInteger(Number(data.productId))) {
+            throw new Error("O serviço devolveu um ID de produto inválido.");
+        }
+        return data.productId;
+    }
+
     async function saveProduct(productId, product) {
         var token = await getIdToken();
 
@@ -88,6 +105,7 @@
 
     window.VazerkProductsApi = {
         getProducts: getProducts,
+        reserveProductId: reserveProductId,
         saveProduct: saveProduct,
         uploadProductImage: uploadProductImage,
     };

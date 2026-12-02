@@ -655,16 +655,14 @@
                 try {
                     if (!window.VazerkProductsApi
                         || typeof window.VazerkProductsApi.saveProduct !== "function"
+                        || typeof window.VazerkProductsApi.reserveProductId !== "function"
                         || typeof window.VazerkProductsApi.uploadProductImage !== "function") {
                         throw new Error("O serviço de produtos não está disponível.");
                     }
 
                     var productId = form.dataset.pendingProductId;
-                    if (!productId) {
-                        if (!window.crypto || typeof window.crypto.randomUUID !== "function") {
-                            throw new Error("Este navegador não consegue gerar um ID seguro para o produto.");
-                        }
-                        productId = window.crypto.randomUUID();
+                    if (!productId || !/^\d{2,}$/.test(productId)) {
+                        productId = await window.VazerkProductsApi.reserveProductId();
                         form.dataset.pendingProductId = productId;
                     }
                     product.id = productId;
@@ -708,7 +706,7 @@
     <script src="/firebase-config.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-    <script src="/admin/items/items-api.js"></script>
+    <script src="/admin/items/items-api.js?v=2"></script>
     <script src="/admin/items/items.js"></script>
     <script src="/navbar.js"></script>
 </body>
