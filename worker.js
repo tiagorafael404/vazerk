@@ -8,6 +8,10 @@ const EUROPEAN_COUNTRIES = [
   "RO", "RS", "SE", "SI", "SK", "SM", "UA",
 ];
 
+const GITHUB_REPOSITORY = "tiagorafael404/vazerk";
+const GITHUB_BRANCH = "main";
+const MAX_PRODUCT_IMAGE_SIZE = 10 * 1024 * 1024;
+
 async function getGoogleJwks() {
   const now = Date.now();
   if (jwksCache && now < jwksCacheExpiry) {
@@ -156,6 +160,13 @@ function isValidProductPrice(value) {
     && /^\d+(?:[,.]\d{1,2})?\s*€?$/.test(value.trim());
 }
 
+function isValidProductId(value) {
+  return typeof value === "string"
+    && value.length > 0
+    && value.length <= 128
+    && /^[A-Za-z0-9_-]+$/.test(value);
+}
+
 function normalizeProduct(data, productId) {
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     throw new Error("Os dados do produto são inválidos.");
@@ -258,7 +269,20 @@ async function handleSaveProduct(request, env, siteConfig, corsHeaders, productI
 
   const isNewProduct = !productId;
   if (isNewProduct) {
-    productId = crypto.randomUUID();
+    const requestedId = data && data.id;
+    if (requestedId == null) {
+      productId = crypto.randomUUID();
+    } else if (!isValidProductId(requestedId)) {
+      return jsonResponse({ error: "ID de produto inválido." }, 400, corsHeaders);
+    } else {
+      productId = requestedId;
+      const existing = await env.x2scale_orders.prepare(
+        "SELECT product_id FROM products WHERE site_origin = ?1 AND product_id = ?2"
+      ).bind(siteConfig.siteOrigin, productId).first();
+      if (existing) {
+        return jsonResponse({ error: "Já existe um produto com este ID." }, 409, corsHeaders);
+      }
+    }
   } else {
     const existing = await env.x2scale_orders.prepare(
       "SELECT product_id FROM products WHERE site_origin = ?1 AND product_id = ?2"
@@ -276,13 +300,15 @@ async function handleSaveProduct(request, env, siteConfig, corsHeaders, productI
   }
 
   try {
-    await env.x2scale_orders.prepare(
-      `INSERT INTO products (site_origin, product_id, product_json, updated_at)
-       VALUES (?1, ?2, ?3, ?4)
-       ON CONFLICT(site_origin, product_id) DO UPDATE SET
-         product_json = excluded.product_json,
-         updated_at = excluded.updated_at`
-    ).bind(
+    const saveStatement = isNewProduct
+      ? `INSERT INTO products (site_origin, product_id, product_json, updated_at)
+         VALUES (?1, ?2, ?3, ?4)`
+      : `INSERT INTO products (site_origin, product_id, product_json, updated_at)
+         VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(site_origin, product_id) DO UPDATE SET
+           product_json = excluded.product_json,
+           updated_at = excluded.updated_at`;
+    await env.x2scale_orders.prepare(saveStatement).bind(
       siteConfig.siteOrigin,
       productId,
       JSON.stringify(product),
@@ -291,8 +317,217 @@ async function handleSaveProduct(request, env, siteConfig, corsHeaders, productI
 
     return jsonResponse({ product }, isNewProduct ? 201 : 200, corsHeaders);
   } catch (error) {
+    if (isNewProduct && /UNIQUE constraint failed/.test(String(error.message))) {
+      return jsonResponse({ error: "Já existe um produto com este ID." }, 409, corsHeaders);
+    }
     console.error("Erro ao guardar produto:", error);
     return jsonResponse({ error: "Não foi possível guardar o produto." }, 500, corsHeaders);
+  }
+}
+
+function getGitHubHeaders(token) {
+  return {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+  };
+}
+
+async function findHighestGithubProductImageNumber(token, productId) {
+  const response = await fetch(
+    `https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/p/${encodeURIComponent(productId)}?ref=${GITHUB_BRANCH}`,
+    { headers: getGitHubHeaders(token) }
+  );
+  if (response.status === 404) {
+    return 0;
+  }
+  if (!response.ok) {
+    throw new Error(`GitHub respondeu com HTTP ${response.status} ao consultar a pasta p.`);
+  }
+
+  const entries = await response.json();
+  if (!Array.isArray(entries)) {
+    throw new Error("A resposta do GitHub sobre a pasta p é inválida.");
+  }
+
+  return entries.reduce((highest, entry) => {
+    if (!entry || entry.type !== "file" || typeof entry.name !== "string") {
+      return highest;
+    }
+    const match = entry.name.match(/^(\d+)(?:\.[^.]+)?$/);
+    const number = match ? Number(match[1]) : 0;
+    return Number.isSafeInteger(number) ? Math.max(highest, number) : highest;
+  }, 0);
+}
+
+async function reserveProductImageNumber(env, token, productId) {
+  const sequenceKey = `github-product-images:${productId}`;
+  const current = await env.x2scale_orders.prepare(
+    "SELECT last_number FROM product_image_sequence WHERE sequence_key = ?1"
+  ).bind(sequenceKey).first();
+  const nextCandidate = current
+    ? Number(current.last_number) + 1
+    : await findHighestGithubProductImageNumber(token, productId) + 1;
+
+  if (!Number.isSafeInteger(nextCandidate) || nextCandidate < 1) {
+    throw new Error("O próximo número de imagem não é válido.");
+  }
+
+  const reserved = await env.x2scale_orders.prepare(
+    `INSERT INTO product_image_sequence (sequence_key, last_number, updated_at)
+     VALUES (?1, ?2, ?3)
+     ON CONFLICT(sequence_key) DO UPDATE SET
+       last_number = MAX(product_image_sequence.last_number + 1, excluded.last_number),
+       updated_at = excluded.updated_at
+     RETURNING last_number`
+  ).bind(
+    sequenceKey,
+    nextCandidate,
+    new Date().toISOString()
+  ).first();
+
+  const number = reserved && Number(reserved.last_number);
+  if (!Number.isSafeInteger(number) || number < 1) {
+    throw new Error("Não foi possível reservar um número para a imagem.");
+  }
+  return number;
+}
+
+function getProductImageExtension(mimeType) {
+  const extensions = {
+    "image/gif": "gif",
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+  };
+  return extensions[mimeType] || null;
+}
+
+function hasValidImageSignature(bytes, mimeType) {
+  const matches = (offset, values) => values.every((value, index) => bytes[offset + index] === value);
+  if (mimeType === "image/png") {
+    return bytes.length >= 8 && matches(0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  }
+  if (mimeType === "image/jpeg") {
+    return bytes.length >= 3 && matches(0, [0xff, 0xd8, 0xff]);
+  }
+  if (mimeType === "image/gif") {
+    return bytes.length >= 6
+      && String.fromCharCode(...bytes.subarray(0, 6)).match(/^GIF8[79]a$/) !== null;
+  }
+  if (mimeType === "image/webp") {
+    return bytes.length >= 12
+      && String.fromCharCode(...bytes.subarray(0, 4)) === "RIFF"
+      && String.fromCharCode(...bytes.subarray(8, 12)) === "WEBP";
+  }
+  return false;
+}
+
+function imageBytesToBase64(bytes) {
+  const chunks = [];
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + chunkSize)));
+  }
+  return btoa(chunks.join(""));
+}
+
+async function handleUploadProductImage(request, env, siteConfig, corsHeaders) {
+  if (siteConfig.siteOrigin !== "https://vazerk.com") {
+    return jsonResponse({ error: "O envio de imagens está disponível apenas para Vazerk." }, 403, corsHeaders);
+  }
+  if (!env.x2scale_orders) {
+    return jsonResponse({ error: "Base de dados de produtos não configurada." }, 503, corsHeaders);
+  }
+  if (!env.GITHUB_TOKEN) {
+    return jsonResponse({ error: "O segredo GITHUB_TOKEN não está configurado no Worker." }, 503, corsHeaders);
+  }
+  if (!(request.headers.get("Content-Type") || "").toLowerCase().startsWith("multipart/form-data")) {
+    return jsonResponse({ error: "Envia a imagem como formulário multipart." }, 400, corsHeaders);
+  }
+
+  let formData;
+  try {
+    formData = await request.formData();
+  } catch (error) {
+    return jsonResponse({ error: "Não foi possível ler o ficheiro enviado." }, 400, corsHeaders);
+  }
+
+  const file = formData.get("image");
+  if (!file || typeof file.arrayBuffer !== "function" || !Number.isSafeInteger(file.size)) {
+    return jsonResponse({ error: "Seleciona um ficheiro de imagem válido." }, 400, corsHeaders);
+  }
+  if (file.size < 1 || file.size > MAX_PRODUCT_IMAGE_SIZE) {
+    return jsonResponse({ error: "A imagem deve ter entre 1 byte e 10 MB." }, 400, corsHeaders);
+  }
+  const productId = formData.get("productId");
+  if (!isValidProductId(productId)) {
+    return jsonResponse({ error: "ID de produto inválido." }, 400, corsHeaders);
+  }
+
+  const mimeType = String(file.type || "").toLowerCase();
+  const extension = getProductImageExtension(mimeType);
+  if (!extension) {
+    return jsonResponse({ error: "Formato não suportado. Usa JPEG, PNG, WebP ou GIF." }, 400, corsHeaders);
+  }
+
+  let bytes;
+  try {
+    bytes = new Uint8Array(await file.arrayBuffer());
+  } catch (error) {
+    return jsonResponse({ error: "Não foi possível ler o ficheiro de imagem." }, 400, corsHeaders);
+  }
+  if (!hasValidImageSignature(bytes, mimeType)) {
+    return jsonResponse({ error: "O conteúdo do ficheiro não corresponde ao formato de imagem indicado." }, 400, corsHeaders);
+  }
+
+  try {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const number = await reserveProductImageNumber(env, env.GITHUB_TOKEN, productId);
+      const filename = `${String(number).padStart(2, "0")}.${extension}`;
+      const imagePath = `p/${productId}/${filename}`;
+      const response = await fetch(
+        `https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/${imagePath}`,
+        {
+          method: "PUT",
+          headers: {
+            ...getGitHubHeaders(env.GITHUB_TOKEN),
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            message: `Add image ${filename} for product ${productId}`,
+            content: imageBytesToBase64(bytes),
+            branch: GITHUB_BRANCH,
+          }),
+        }
+      );
+
+      if (response.ok) {
+        return jsonResponse({ path: imagePath }, 201, corsHeaders);
+      }
+      if (response.status === 409 || response.status === 422) {
+        continue;
+      }
+
+      console.error("Erro do GitHub ao guardar imagem:", response.status, await response.text());
+      if (response.status === 401 || response.status === 403) {
+        return jsonResponse({
+          error: "O GitHub recusou o acesso. Verifica as permissões do segredo GITHUB_TOKEN.",
+        }, 502, corsHeaders);
+      }
+      return jsonResponse({
+        error: `O GitHub não conseguiu guardar a imagem (HTTP ${response.status}).`,
+      }, 502, corsHeaders);
+    }
+
+    return jsonResponse({
+      error: "Não foi possível encontrar um nome de imagem livre. Tenta novamente.",
+    }, 409, corsHeaders);
+  } catch (error) {
+    console.error("Erro ao reservar ou enviar imagem para o GitHub:", error);
+    return jsonResponse({
+      error: "Não foi possível enviar a imagem. Confirma a migração D1 e o acesso ao GitHub.",
+    }, 500, corsHeaders);
   }
 }
 
@@ -754,6 +989,7 @@ export default {
     const isLocalProductRequest = [
       "/products",
       "/admin/products",
+      "/admin/product-images",
     ].includes(url.pathname)
       || /^\/admin\/products\/[^/]+$/.test(url.pathname);
     const isLocalOrdersRequest = url.pathname === "/orders"
@@ -787,6 +1023,14 @@ export default {
 
     if (url.pathname === "/products" && request.method === "GET") {
       return handleGetProducts(env, siteConfig, corsHeaders);
+    }
+
+    if (url.pathname === "/admin/product-images" && request.method === "POST") {
+      const authorization = await authorizeAdmin(request, siteConfig, env, corsHeaders);
+      if (authorization.response) {
+        return authorization.response;
+      }
+      return handleUploadProductImage(request, env, siteConfig, corsHeaders);
     }
 
     if (url.pathname === "/admin/products" && request.method === "POST") {

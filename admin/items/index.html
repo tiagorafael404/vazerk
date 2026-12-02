@@ -223,6 +223,14 @@
             min-width: 0;
         }
 
+        .image-row .image-file-label {
+            margin-top: 8px;
+        }
+
+        .image-row .image-file-name {
+            overflow-wrap: anywhere;
+        }
+
         .image-row img {
             display: block;
             width: 84px;
@@ -324,7 +332,7 @@
         <section class="items-view" id="create-view" aria-labelledby="create-title" hidden>
             <button class="items-back" type="button" data-items-view="list">Back to items</button>
             <h2 id="create-title">Create Item</h2>
-            <p class="items-view-description">Product information is saved to D1. Image files remain in the GitHub site repository.</p>
+            <p class="items-view-description">Product information is saved to D1. Selected images are uploaded to the GitHub site repository.</p>
 
             <form class="item-form">
                 <div class="item-field">
@@ -352,8 +360,9 @@
                     <div class="image-list" id="image-list">
                         <div class="image-row">
                             <div class="item-field">
-                                <label for="item-image-1">Image 1 path</label>
-                                <input class="image-input" id="item-image-1" name="image" type="text" placeholder="p/product/photo.jpg" required>
+                                <label class="image-file-label" for="item-image-file-1">Choose image 1 from device</label>
+                                <input class="image-file" id="item-image-file-1" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required>
+                                <small class="image-file-name">No image selected</small>
                                 <img class="image-preview" alt="Preview of image 1" hidden>
                             </div>
                             <button class="image-remove" type="button" aria-label="Remove image 1">Remove</button>
@@ -361,8 +370,9 @@
                         <template id="image-row-template">
                             <div class="image-row">
                                 <div class="item-field">
-                                    <label class="image-label">Image path</label>
-                                    <input class="image-input" type="text" placeholder="p/product/photo.jpg">
+                                    <label class="image-file-label">Choose image from device</label>
+                                    <input class="image-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+                                    <small class="image-file-name">No image selected</small>
                                     <img class="image-preview" alt="Product image preview" hidden>
                                 </div>
                                 <button class="image-remove" type="button">Remove</button>
@@ -370,7 +380,7 @@
                         </template>
                     </div>
                     <button class="image-add" id="add-image" type="button">Add another image</button>
-                    <p class="item-form-note">Images stay in the GitHub site repository. Upload the image there first, then enter its path (for example: p/product/photo.jpg). Up to 4 images; entering a path adds another field.</p>
+                    <p class="item-form-note">Choose images from your device. They are committed to p/{item ID}/ as 01, 02, and so on. Numbers are kept per item and never reused; up to 4 images per product, 10 MB each (JPEG, PNG, WebP, or GIF).</p>
                 </section>
 
                 <fieldset class="item-options">
@@ -477,23 +487,41 @@
                 var rows = imageList.querySelectorAll(".image-row");
                 rows.forEach(function (row, index) {
                     var imageNumber = index + 1;
-                    var input = row.querySelector(".image-input");
-                    var label = row.querySelector("label");
-                    input.id = "item-image-" + imageNumber;
-                    input.name = imageNumber === 1 ? "image" : "image" + imageNumber;
-                    input.required = imageNumber === 1;
-                    label.htmlFor = input.id;
-                    label.textContent = "Image " + imageNumber + " path";
+                    var fileInput = row.querySelector(".image-file");
+                    var fileLabel = row.querySelector(".image-file-label");
+                    fileInput.id = "item-image-file-" + imageNumber;
+                    fileInput.required = imageNumber === 1
+                        && fileInput.files.length === 0
+                        && !row.dataset.savedImagePath;
+                    fileLabel.htmlFor = fileInput.id;
+                    fileLabel.textContent = "Choose image " + imageNumber + " from device";
                     row.querySelector(".image-remove").setAttribute("aria-label", "Remove image " + imageNumber);
                     row.querySelector(".image-preview").alt = "Preview of image " + imageNumber;
                 });
                 imageAddButton.disabled = rows.length >= maxImages;
             }
 
+            function releaseLocalImagePreview(row) {
+                var objectUrl = row.dataset.previewUrl;
+                if (objectUrl) {
+                    URL.revokeObjectURL(objectUrl);
+                    delete row.dataset.previewUrl;
+                }
+            }
+
             function setImagePreview(row) {
-                var input = row.querySelector(".image-input");
+                var fileInput = row.querySelector(".image-file");
                 var preview = row.querySelector(".image-preview");
-                var path = input.value.trim();
+                var file = fileInput.files[0];
+                releaseLocalImagePreview(row);
+                if (file) {
+                    var objectUrl = URL.createObjectURL(file);
+                    row.dataset.previewUrl = objectUrl;
+                    preview.src = objectUrl;
+                    preview.hidden = false;
+                    return;
+                }
+                var path = row.dataset.savedImagePath || "";
                 if (!path) {
                     preview.removeAttribute("src");
                     preview.hidden = true;
@@ -512,15 +540,36 @@
                 updateImageRows();
             }
 
-            imageList.addEventListener("input", function (event) {
-                var input = event.target.closest(".image-input");
-                if (!input) {
+            imageList.addEventListener("change", function (event) {
+                var fileInput = event.target.closest(".image-file");
+                if (!fileInput) {
                     return;
                 }
-                var row = input.closest(".image-row");
+                var row = fileInput.closest(".image-row");
+                var file = fileInput.files[0];
+                if (file && file.size > 10 * 1024 * 1024) {
+                    fileInput.value = "";
+                    row.querySelector(".image-file-name").textContent = row.dataset.savedImagePath
+                        ? "Saved to " + row.dataset.savedImagePath
+                        : "No image selected";
+                    document.getElementById("create-status").textContent = "Cada imagem deve ter no máximo 10 MB.";
+                    updateImageRows();
+                    setImagePreview(row);
+                    return;
+                }
+                if (file) {
+                    row.dataset.savedImagePath = "";
+                    row.querySelector(".image-file-name").textContent = file.name;
+                    document.getElementById("create-status").textContent = "";
+                } else {
+                    row.querySelector(".image-file-name").textContent = row.dataset.savedImagePath
+                        ? "Saved to " + row.dataset.savedImagePath
+                        : "No image selected";
+                }
+                updateImageRows();
                 setImagePreview(row);
                 var rows = imageList.querySelectorAll(".image-row");
-                if (input.value.trim() && rows[rows.length - 1] === row) {
+                if (file && rows[rows.length - 1] === row) {
                     addImageRow();
                 }
             });
@@ -529,7 +578,9 @@
                 if (!removeButton) {
                     return;
                 }
-                removeButton.closest(".image-row").remove();
+                var row = removeButton.closest(".image-row");
+                releaseLocalImagePreview(row);
+                row.remove();
                 updateImageRows();
             });
             imageAddButton.addEventListener("click", addImageRow);
@@ -557,7 +608,6 @@
                 var form = event.currentTarget;
                 var status = document.getElementById("create-status");
                 var saveButton = form.querySelector(".item-save");
-                var imageNumber = 0;
                 var product = {
                     name: document.getElementById("item-name").value.trim(),
                     price: Number(document.getElementById("item-price").value).toFixed(2).replace(".", ",") + "€",
@@ -568,16 +618,18 @@
                     product.category = category;
                 }
 
-                imageList.querySelectorAll(".image-row").forEach(function (row) {
-                    var input = row.querySelector(".image-input");
-                    var imagePath = input.value.trim();
-                    if (imagePath) {
-                        imageNumber += 1;
-                        product[imageNumber === 1 ? "image" : "image" + imageNumber] = imagePath;
-                    }
+                var imageRows = Array.from(imageList.querySelectorAll(".image-row"));
+                var imagesToSave = imageRows.filter(function (row) {
+                    return row.dataset.savedImagePath
+                        || row.querySelector(".image-file").files.length > 0;
                 });
+                if (imagesToSave.length === 0) {
+                    status.textContent = "Seleciona pelo menos uma imagem do dispositivo.";
+                    return;
+                }
 
                 if (optionsToggle.checked) {
+                    var optionLabel = document.getElementById("option-label").value.trim();
                     var options = Array.from(optionList.querySelectorAll(".option-row")).map(function (row, index) {
                         return {
                             id: String(index + 1),
@@ -589,18 +641,58 @@
                         status.textContent = "Adiciona pelo menos uma opção e preenche o nome de cada uma.";
                         return;
                     }
+                    if (!optionLabel) {
+                        status.textContent = "Indica um rótulo para as opções do produto.";
+                        return;
+                    }
                     product.select = {
-                        label: document.getElementById("option-label").value.trim(),
+                        label: optionLabel,
                         options: options
                     };
                 }
 
-                status.textContent = "A guardar o produto...";
                 saveButton.disabled = true;
                 try {
-                    if (!window.VazerkProductsApi) {
+                    if (!window.VazerkProductsApi
+                        || typeof window.VazerkProductsApi.saveProduct !== "function"
+                        || typeof window.VazerkProductsApi.uploadProductImage !== "function") {
                         throw new Error("O serviço de produtos não está disponível.");
                     }
+
+                    var productId = form.dataset.pendingProductId;
+                    if (!productId) {
+                        if (!window.crypto || typeof window.crypto.randomUUID !== "function") {
+                            throw new Error("Este navegador não consegue gerar um ID seguro para o produto.");
+                        }
+                        productId = window.crypto.randomUUID();
+                        form.dataset.pendingProductId = productId;
+                    }
+                    product.id = productId;
+
+                    var imageNumber = 0;
+                    for (var index = 0; index < imageRows.length; index += 1) {
+                        var row = imageRows[index];
+                        var fileInput = row.querySelector(".image-file");
+                        var selectedFile = fileInput.files[0];
+                        var imagePath = row.dataset.savedImagePath || "";
+                        if (!selectedFile && !imagePath) {
+                            continue;
+                        }
+                        imageNumber += 1;
+                        if (selectedFile) {
+                            status.textContent = "A enviar imagem " + imageNumber
+                                + " de " + imagesToSave.length + " para o GitHub...";
+                            imagePath = await window.VazerkProductsApi.uploadProductImage(selectedFile, productId);
+                            row.dataset.savedImagePath = imagePath;
+                            fileInput.value = "";
+                            row.querySelector(".image-file-name").textContent = "Saved to " + imagePath;
+                            updateImageRows();
+                            setImagePreview(row);
+                        }
+                        product[imageNumber === 1 ? "image" : "image" + imageNumber] = imagePath;
+                    }
+
+                    status.textContent = "A guardar o produto...";
                     var result = await window.VazerkProductsApi.saveProduct(null, product);
                     window.location.href = "/admin/items/edit.html?item=" + encodeURIComponent(result.product.id);
                 } catch (error) {

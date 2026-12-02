@@ -65,8 +65,30 @@
         return readResponse(response);
     }
 
+    async function uploadProductImage(file, productId) {
+        var token = await getIdToken();
+        var formData = new FormData();
+        formData.append("image", file, file.name);
+        formData.append("productId", productId);
+
+        var response = await fetch(endpoint + "/admin/product-images", {
+            method: "POST",
+            headers: {
+                Authorization: "Bearer " + token,
+            },
+            body: formData,
+        });
+        var data = await readResponse(response);
+        if (typeof data.path !== "string"
+            || !/^p\/[A-Za-z0-9_-]+\/\d{2,}\.(?:jpg|png|webp|gif)$/.test(data.path)) {
+            throw new Error("O serviço devolveu um caminho de imagem inválido.");
+        }
+        return data.path;
+    }
+
     window.VazerkProductsApi = {
         getProducts: getProducts,
         saveProduct: saveProduct,
+        uploadProductImage: uploadProductImage,
     };
 })();
