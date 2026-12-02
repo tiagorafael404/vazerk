@@ -22,6 +22,7 @@
             }
         } else {
             var message = await response.text();
+            if (!response.ok) {
                 throw new Error("O serviço de produtos respondeu com HTTP " + response.status
                     + (message ? ": " + message : "."));
             }
