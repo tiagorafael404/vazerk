@@ -329,6 +329,7 @@ function getGitHubHeaders(token) {
   return {
     Authorization: `Bearer ${token}`,
     Accept: "application/vnd.github+json",
+    "User-Agent": "vazerk-worker",
     "X-GitHub-Api-Version": "2022-11-28",
   };
 }
