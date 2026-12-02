@@ -2,6 +2,9 @@ name = "x2scale"
 main = "worker.js"
 compatibility_date = "2026-11-20"
 
+[vars]
+FIREBASE_PROJECT_ID = "vazerk-61e39"
+
 [[d1_databases]]
 binding = "x2scale_orders"
 database_name = "x2scale-orders"

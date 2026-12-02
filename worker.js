@@ -333,41 +333,14 @@ function getGitHubHeaders(token) {
   };
 }
 
-async function findHighestGithubProductImageNumber(token, productId) {
-  const response = await fetch(
-    `https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/p/${encodeURIComponent(productId)}?ref=${GITHUB_BRANCH}`,
-    { headers: getGitHubHeaders(token) }
-  );
-  if (response.status === 404) {
-    return 0;
-  }
-  if (!response.ok) {
-    throw new Error(`GitHub respondeu com HTTP ${response.status} ao consultar a pasta p.`);
-  }
-
-  const entries = await response.json();
-  if (!Array.isArray(entries)) {
-    throw new Error("A resposta do GitHub sobre a pasta p é inválida.");
-  }
-
-  return entries.reduce((highest, entry) => {
-    if (!entry || entry.type !== "file" || typeof entry.name !== "string") {
-      return highest;
-    }
-    const match = entry.name.match(/^(\d+)(?:\.[^.]+)?$/);
-    const number = match ? Number(match[1]) : 0;
-    return Number.isSafeInteger(number) ? Math.max(highest, number) : highest;
-  }, 0);
-}
-
-async function reserveProductImageNumber(env, token, productId) {
+async function reserveProductImageNumber(env, productId) {
   const sequenceKey = `github-product-images:${productId}`;
   const current = await env.x2scale_orders.prepare(
     "SELECT last_number FROM product_image_sequence WHERE sequence_key = ?1"
   ).bind(sequenceKey).first();
   const nextCandidate = current
     ? Number(current.last_number) + 1
-    : await findHighestGithubProductImageNumber(token, productId) + 1;
+    : 1;
 
   if (!Number.isSafeInteger(nextCandidate) || nextCandidate < 1) {
     throw new Error("O próximo número de imagem não é válido.");
@@ -483,7 +456,7 @@ async function handleUploadProductImage(request, env, siteConfig, corsHeaders) {
 
   try {
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      const number = await reserveProductImageNumber(env, env.GITHUB_TOKEN, productId);
+      const number = await reserveProductImageNumber(env, productId);
       const filename = `${String(number).padStart(2, "0")}.${extension}`;
       const imagePath = `p/${productId}/${filename}`;
       const response = await fetch(
