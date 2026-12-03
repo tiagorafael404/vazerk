@@ -471,8 +471,8 @@ service cloud.firestore {
             <h2>5. Cloudflare Worker, D1 e migrations</h2>
             <h3>5.1 Criar a D1 e ligar o binding</h3>
             <p>
-                A aplicação referencia a base através de <code>env.x2scale_orders</code>. Se mudares o nome do binding
-                no TOML, altera também todas as referências <code>env.x2scale_orders</code> no Worker.
+                A aplicação referencia a base através de <code>env.yoursite_d1</code>. Se mudares o nome do binding
+                no TOML, altera também todas as referências <code>env.yoursite_d1</code> no Worker.
             </p>
             <pre><code>npx wrangler login
 npx wrangler d1 create <span class="placeholder">__D1_DATABASE_NAME__</span></code></pre>
@@ -487,7 +487,7 @@ compatibility_date = "<span class="placeholder">__DATA_COMPATIVEL_COM_WRANGLER__
 FIREBASE_PROJECT_ID = "<span class="placeholder">__FIREBASE_PROJECT_ID__</span>"
 
 [[d1_databases]]
-binding = "x2scale_orders"
+binding = "yoursite_d1"
 database_name = "<span class="placeholder">__D1_DATABASE_NAME__</span>"
 database_id = "<span class="placeholder">__D1_DATABASE_ID__</span>"</code></pre>
             <p>
@@ -551,7 +551,7 @@ npx wrangler d1 migrations list <span class="placeholder">__D1_DATABASE_NAME__</
             <p>
                 Também podes adicionar o binding no Dashboard em <strong>Workers &amp; Pages → Worker → Settings →
                 Bindings → D1 Database Bindings</strong>. O nome da variável deve ser exatamente
-                <code>x2scale_orders</code>, ou tens de alterar o código para usar o nome escolhido. Mantém o TOML
+                <code>yoursite_d1</code>, ou tens de alterar o código para usar o nome escolhido. Mantém o TOML
                 no repositório como configuração reproduzível.
             </p>
             <p>Depois de configurar o binding e os segredos:</p>
