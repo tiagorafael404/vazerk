@@ -267,6 +267,30 @@
                 height: 72px;
             }
 
+            .edit-image-row .image-file-label,
+            .edit-image-row .image-file-name {
+                display: none;
+            }
+
+            .edit-image-row .image-file {
+                min-width: 0;
+                padding: 0;
+                border: 0;
+                background: transparent;
+                color: transparent;
+                font-size: 0;
+            }
+
+            .edit-image-row .image-file::file-selector-button {
+                color: #222;
+                font-size: 14px;
+            }
+
+            .edit-image-row .image-file::-webkit-file-upload-button {
+                color: #222;
+                font-size: 14px;
+            }
+
             .edit-option-row {
                 grid-template-columns: 1fr;
             }

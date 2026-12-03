@@ -317,6 +317,30 @@
                 width: 72px;
                 height: 72px;
             }
+
+            .image-row .image-file-label,
+            .image-row .image-file-name {
+                display: none;
+            }
+
+            .image-row .image-file {
+                min-width: 0;
+                padding: 0;
+                border: 0;
+                background: transparent;
+                color: transparent;
+                font-size: 0;
+            }
+
+            .image-row .image-file::file-selector-button {
+                color: #222;
+                font-size: 14px;
+            }
+
+            .image-row .image-file::-webkit-file-upload-button {
+                color: #222;
+                font-size: 14px;
+            }
         }
     </style>
 </head>
