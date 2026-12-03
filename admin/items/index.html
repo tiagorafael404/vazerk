@@ -680,7 +680,8 @@
                         if (selectedFile) {
                             status.textContent = "A enviar imagem " + imageNumber
                                 + " de " + imagesToSave.length + " para o GitHub...";
-                            imagePath = await window.VazerkProductsApi.uploadProductImage(selectedFile, productId);
+                            var uploadResult = await window.VazerkProductsApi.uploadProductImage(selectedFile, productId);
+                            imagePath = uploadResult.path;
                             row.dataset.savedImagePath = imagePath;
                             fileInput.value = "";
                             row.querySelector(".image-file-name").textContent = "Saved to " + imagePath;
