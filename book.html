@@ -525,12 +525,58 @@ database_id = "<span class="placeholder">__D1_DATABASE_ID__</span>"</code></pre>
 npx wrangler d1 migrations list <span class="placeholder">__D1_DATABASE_NAME__</span> --remote</code></pre>
 
             <h3>5.3 Adaptar o Worker ao novo site</h3>
-            <p>Antes de o publicar, procura e substitui os identificadores específicos do site:</p>
+            <p>
+                <strong>Onde editar:</strong> no VS Code, abre o ficheiro <a href="worker.js">worker.js</a> que está
+                na pasta principal do projeto. Não fica no Firebase Console (Authentication ou Firestore), no
+                Cloudflare Dashboard nem em <a href="admin/items/items-api.js">items-api.js</a>.
+            </p>
+            <h4>Domínio e Firebase</h4>
+            <ol>
+                <li>
+                    Dentro de <code>worker.js</code>, carrega <kbd>Ctrl</kbd>+<kbd>F</kbd> ou F3 e procura
+                    <code>function getSiteConfig(origin, env)</code>. Vais encontrar esta função perto do fim do ficheiro.
+                    Ela contém o objeto <code>sites</code>, que associa cada domínio às respetivas configurações.
+                </li>
+                <li>
+                    O exemplo abaixo mostra o local exato: a entrada do teu site fica dentro das chaves de
+                    <code>const sites = { ... }</code>, dentro de <code>getSiteConfig()</code>. Não a coles no
+                    Firebase Console nem fora da função.
+                    <pre><code>function getSiteConfig(origin, env) {
+  const sites = {
+    "https://yoursite.com": {
+      stripeKey: env.STRIPE_SECRET_KEY,
+      projectId: env.FIREBASE_PROJECT_ID,
+      siteOrigin: "https://yoursite.com",
+    },
+  };
+  return sites[origin] || null;
+}</code></pre>
+                    Troca <code>yoursite.com</code> pelo domínio do novo site e usa o ID do projeto Firebase desse site
+                    em <code>projectId</code>. A linha <code>stripeKey</code> só é necessária se usares Stripe Checkout;
+                    nesse caso, <code>STRIPE_SECRET_KEY</code> tem de existir como secret do Worker.
+                </li>
+                <li>
+                    Se criaste um Worker só para o novo site, substitui as entradas Vazerk/Rafapage pelo exemplo.
+                    Se vais partilhar o mesmo Worker, mantém as entradas atuais e acrescenta uma nova dentro de
+                    <code>sites</code>, separada das outras por vírgula.
+                </li>
+                <li><code>items-api.js</code>: troca a constante <code>endpoint</code> pelo URL do Worker novo. Este ficheiro faz os pedidos à API, mas não escolhe o domínio Firebase nem a branch do GitHub.</li>
+            </ol>
+            <h4>Repositório GitHub e branch das imagens</h4>
+            <p>
+                Ainda em <code>worker.js</code>, perto do início do ficheiro, procura
+                <code>const GITHUB_REPOSITORY</code> e <code>const GITHUB_BRANCH</code>. São duas configurações
+                diferentes: uma indica onde guardar; a outra, em que branch guardar.
+            </p>
+            <pre><code>const GITHUB_REPOSITORY = "<span class="placeholder">__GITHUB_OWNER__/__GITHUB_REPOSITORY__</span>";
+const GITHUB_BRANCH = "main";</code></pre>
             <ul>
-                <li><code>getSiteConfig()</code>: adiciona a origem exata, por exemplo <code>https://loja.exemplo</code>, o <code>siteOrigin</code> correspondente e o Firebase Project ID correto.</li>
-                <li>Se mantiveres vários sites no mesmo Worker, cria uma variável de projeto Firebase separada por site e associa-a à origem certa. Este Worker já usa <code>FIREBASE_PROJECT_ID_2</code> para uma segunda origem.</li>
-                <li><code>GITHUB_REPOSITORY</code> e <code>GITHUB_BRANCH</code>: aponta para o repositório e branch que vão guardar as imagens.</li>
-                <li><code>items-api.js</code>: troca a constante <code>endpoint</code> pelo URL do Worker novo.</li>
+                <li><code>GITHUB_REPOSITORY</code>: escreve <code>owner/repository</code>, sem <code>https://github.com/</code>.</li>
+                <li><code>GITHUB_BRANCH</code>: escreve o nome de uma branch que já existe no repositório, por exemplo <code>main</code>. Neste projeto, o valor atual é <code>main</code>.</li>
+                <li>Para descobrir o nome, usa o seletor de branches no separador Code do GitHub ou executa <code>git branch --all</code>. A página Settings → Branches é para regras de proteção; pode estar vazia mesmo que a branch exista.</li>
+            </ul>
+            <h4>Outras alterações do site</h4>
+            <ul>
                 <li><code>item-page.js</code> ou o carregador de catálogo da tua loja: aponta o catálogo público para <code>GET /products</code>, se os items forem lidos do D1.</li>
                 <li>As regras de origem local aceitam atualmente <code>http://localhost:5501</code>. Se usares outra porta ou domínio local, adapta a allowlist/CORS e testa com essa origem exata.</li>
                 <li>O Worker deste repo bloqueia upload e eliminação de imagens para origens diferentes de <code>https://vazerk.com</code>. Remove/adapta essa condição para a nova loja, sem retirar a autenticação de admin.</li>
@@ -941,7 +987,7 @@ Usa placeholders para os meus IDs e domínios e nunca peças nem escrevas secret
                         <tr><td><code>__FIREBASE_PROJECT_ID__</code></td><td>Firebase Console → Project settings.</td><td>firebase-config.js e variável Worker; têm de corresponder.</td></tr>
                         <tr><td><code>__ADMIN_UIDS__</code></td><td>Firebase Console → Authentication → Users → UID.</td><td>Secret Cloudflare Worker, nunca frontend.</td></tr>
                         <tr><td><code>__GITHUB_OWNER__/__GITHUB_REPOSITORY__</code></td><td>URL do repositório de imagens.</td><td>Worker constant/config e PAT com acesso só a esse repo.</td></tr>
-                        <tr><td><code>__GITHUB_BRANCH__</code></td><td>Branch que recebe os commits das imagens.</td><td>Worker GitHub Contents API e branch protection.</td></tr>
+                        <tr><td><code>__GITHUB_BRANCH__</code></td><td>Nome de uma branch existente, por exemplo <code>main</code>.</td><td>Constante <code>GITHUB_BRANCH</code> em <code>worker.js</code>; as regras de proteção são opcionais e configuradas separadamente.</td></tr>
                         <tr><td><code>__WORKER_URL__</code></td><td>URL workers.dev ou domínio API configurado.</td><td>items-api.js, cloudflare.js, orders.js, order-details.js e código público que carrega o catálogo.</td></tr>
                         <tr><td><code>__SUCCESS_URL__</code> / <code>__CANCEL_URL__</code></td><td>URLs publicados das páginas success e cancel.</td><td>URLs de retorno da Checkout Session no Worker.</td></tr>
                         <tr><td><code>__STRIPE_SECRET_KEY__</code></td><td>Stripe Developers/Workbench; cria uma restricted API key.</td><td>Secret Cloudflare com o nome lido por <code>getSiteConfig()</code>; nunca frontend.</td></tr>
