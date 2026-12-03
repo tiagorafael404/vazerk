@@ -14,6 +14,7 @@
     var maxImages = 4;
     var maxImageSize = 10 * 1024 * 1024;
     var imageKeys = ["image", "image2", "image3", "image4"];
+    var removedImagePaths = new Set();
 
     function showError(message, error) {
         loading.hidden = true;
@@ -163,7 +164,7 @@
 
     function populateItem(item) {
         var currentItem = item;
-        var removedImagePaths = new Set();
+        removedImagePaths.clear();
         document.getElementById("item-id").value = item.id;
         document.getElementById("item-url").value = item.url || "item.html?item=" + item.id;
         document.getElementById("item-name").value = item.name || "";
