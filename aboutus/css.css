@@ -85,7 +85,7 @@ a {
 
     @media screen and (max-width: 1600px) {
 
-        .products {
+        .items {
             width: 70%;
             height: auto;
             background-color: #202020;
@@ -93,7 +93,7 @@ a {
             margin: auto;
         }
 
-        .products ul {
+        .items ul {
             display: flex;
             flex-wrap: wrap;
             width: auto;
@@ -103,7 +103,7 @@ a {
 
         }
 
-        .products li {
+        .items li {
             list-style: none;
             padding: 10px;
             border-radius: 0px;
@@ -117,7 +117,7 @@ a {
 
 
 
-        .products .image {
+        .items .image {
             width: 100%;
             aspect-ratio: 8/9;
             background-color: #ffffff;
@@ -131,7 +131,7 @@ a {
 
 
 
-        .products .info {
+        .items .info {
             margin-top: 7;
             width: 100%;
             height: 60;
