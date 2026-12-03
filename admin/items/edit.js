@@ -303,22 +303,64 @@
                 saveButton.disabled = false;
             }
         });
-        document.getElementById("delete-item").addEventListener("click", async function () {
-            var status = document.getElementById("edit-status");
-            var deleteButton = document.getElementById("delete-item");
-            var saveButton = form.querySelector(".edit-save");
-            var confirmed = window.confirm(
+        var deleteButton = document.getElementById("delete-item");
+        var deleteConfirmation = document.getElementById("delete-confirmation");
+        var deleteConfirmationDialog = deleteConfirmation.querySelector(".delete-confirmation-dialog");
+        var deleteConfirmationDescription = document.getElementById("delete-confirm-description");
+        var deleteConfirmationCancel = document.getElementById("delete-confirm-cancel");
+        var deleteConfirmationSubmit = document.getElementById("delete-confirm-submit");
+        var previousBodyOverflow = "";
+
+        function closeDeleteConfirmation(restoreFocus) {
+            deleteConfirmation.hidden = true;
+            document.body.style.overflow = previousBodyOverflow;
+            if (restoreFocus) {
+                deleteButton.focus();
+            }
+        }
+
+        deleteButton.addEventListener("click", function () {
+            deleteConfirmationDescription.textContent =
                 "Delete " + (currentItem.name || "item") + " (ID " + itemId + ")? "
                 + "This also permanently deletes its GitHub image folder p/" + itemId + "/. "
-                + "The ID will not be reused."
-            );
-            if (!confirmed) {
+                + "The ID will not be reused.";
+            previousBodyOverflow = document.body.style.overflow;
+            document.body.style.overflow = "hidden";
+            deleteConfirmation.hidden = false;
+            deleteConfirmationCancel.focus();
+        });
+        deleteConfirmationCancel.addEventListener("click", function () {
+            closeDeleteConfirmation(true);
+        });
+        deleteConfirmation.addEventListener("click", function (event) {
+            if (event.target === deleteConfirmation) {
+                closeDeleteConfirmation(true);
+            }
+        });
+        deleteConfirmationDialog.addEventListener("keydown", function (event) {
+            if (event.key === "Escape") {
+                event.preventDefault();
+                closeDeleteConfirmation(true);
                 return;
             }
-
+            if (event.key === "Tab" && event.shiftKey
+                && document.activeElement === deleteConfirmationCancel) {
+                event.preventDefault();
+                deleteConfirmationSubmit.focus();
+            } else if (event.key === "Tab" && !event.shiftKey
+                && document.activeElement === deleteConfirmationSubmit) {
+                event.preventDefault();
+                deleteConfirmationCancel.focus();
+            }
+        });
+        deleteConfirmationSubmit.addEventListener("click", async function () {
+            closeDeleteConfirmation(false);
+            var status = document.getElementById("edit-status");
+            var saveButton = form.querySelector(".edit-save");
             deleteButton.disabled = true;
             saveButton.disabled = true;
             status.textContent = "A apagar o item e as suas imagens...";
+            status.focus();
             try {
                 if (!window.VazerkProductsApi
                     || typeof window.VazerkProductsApi.deleteProduct !== "function") {
@@ -330,6 +372,7 @@
                 status.textContent = error.message || "Não foi possível apagar o item.";
                 deleteButton.disabled = false;
                 saveButton.disabled = false;
+                deleteButton.focus();
             }
         });
 

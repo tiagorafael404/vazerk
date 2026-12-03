@@ -284,6 +284,77 @@
             color: #b42318;
         }
 
+        .delete-confirmation[hidden] {
+            display: none;
+        }
+
+        .delete-confirmation {
+            position: fixed;
+            z-index: 10000;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+        }
+
+        .delete-confirmation-dialog {
+            width: 100%;
+            max-width: 440px;
+            padding: 24px;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 16px 48px rgba(0, 0, 0, 0.22);
+        }
+
+        .delete-confirmation-dialog h2 {
+            margin: 0 0 10px;
+        }
+
+        .delete-confirmation-dialog p {
+            margin: 0;
+            color: #555;
+            line-height: 1.5;
+        }
+
+        .delete-confirmation-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 24px;
+        }
+
+        .delete-confirmation-actions button {
+            min-height: 42px;
+            padding: 10px 16px;
+            border: 1px solid #222;
+            border-radius: 8px;
+            background: #fff;
+            color: #222;
+            cursor: pointer;
+            font: inherit;
+            font-weight: 600;
+        }
+
+        .delete-confirmation-actions .delete-confirm-submit {
+            border-color: #b42318;
+            background: #b42318;
+            color: #fff;
+        }
+
+        .delete-confirmation-actions .delete-confirm-submit:hover {
+            border-color: #8f1c13;
+            background: #8f1c13;
+        }
+
+        .delete-confirmation-actions button:focus-visible {
+            outline: 2px solid #4070f4;
+            outline-offset: 2px;
+        }
+
         @media (max-width: 600px) {
             .item-edit-page {
                 margin: 36px auto;
@@ -316,6 +387,10 @@
             .edit-delete {
                 width: 100%;
                 margin-left: 0;
+            }
+
+            .delete-confirmation-dialog {
+                padding: 20px;
             }
 
             .edit-image-row {
@@ -447,7 +522,7 @@
                 </div>
             </fieldset>
 
-            <p class="edit-status" id="edit-status" role="status" aria-live="polite"></p>
+            <p class="edit-status" id="edit-status" role="status" aria-live="polite" tabindex="-1"></p>
             <div class="edit-actions">
                 <div class="edit-primary-actions">
                     <button class="edit-save" type="submit">Save changes</button>
@@ -456,13 +531,25 @@
                 <button class="edit-delete" id="delete-item" type="button">Delete item</button>
             </div>
         </form>
+
+        <div class="delete-confirmation" id="delete-confirmation" hidden>
+            <div class="delete-confirmation-dialog" role="dialog" aria-modal="true"
+                aria-labelledby="delete-confirm-title" aria-describedby="delete-confirm-description" tabindex="-1">
+                <h2 id="delete-confirm-title">Delete item?</h2>
+                <p id="delete-confirm-description"></p>
+                <div class="delete-confirmation-actions">
+                    <button class="delete-confirm-cancel" id="delete-confirm-cancel" type="button">Cancel</button>
+                    <button class="delete-confirm-submit" id="delete-confirm-submit" type="button">Delete item</button>
+                </div>
+            </div>
+        </div>
     </main>
 
     <script src="/firebase-config.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script src="/admin/items/items-api.js?v=3"></script>
-    <script src="/admin/items/edit.js?v=4"></script>
+    <script src="/admin/items/edit.js?v=5"></script>
     <script src="/navbar.js"></script>
 </body>
 </html>
