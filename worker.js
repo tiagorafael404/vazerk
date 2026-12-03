@@ -408,6 +408,81 @@ function getGitHubHeaders(token) {
   };
 }
 
+function encodeGitHubPath(path) {
+  return path.split("/").map(encodeURIComponent).join("/");
+}
+
+async function getGitHubProductFiles(token, productId) {
+  const productDirectory = `p/${productId}`;
+  const listDirectory = async (directory) => {
+    const response = await fetch(
+      `https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/${encodeGitHubPath(directory)}?ref=${encodeURIComponent(GITHUB_BRANCH)}`,
+      { headers: getGitHubHeaders(token) }
+    );
+    if (response.status === 404 && directory === productDirectory) {
+      return [];
+    }
+    if (response.status === 404) {
+      throw new Error(`A pasta ${directory} deixou de estar disponível no GitHub.`);
+    }
+    if (!response.ok) {
+      const details = await response.text();
+      console.error("Erro ao consultar imagens do produto no GitHub:", response.status, details);
+      throw new Error(`GitHub respondeu com HTTP ${response.status} ao consultar as imagens.`);
+    }
+
+    const entries = await response.json();
+    if (!Array.isArray(entries)) {
+      throw new Error("A resposta do GitHub sobre as imagens do produto é inválida.");
+    }
+
+    const files = [];
+    for (const entry of entries) {
+      if (!entry || typeof entry.path !== "string"
+        || !entry.path.startsWith(`${productDirectory}/`)
+        || entry.path.split("/").some((part) => part === "." || part === "..")) {
+        throw new Error("O GitHub devolveu um caminho inválido na pasta do produto.");
+      }
+      if (entry.type === "file" && typeof entry.sha === "string") {
+        files.push({ path: entry.path, sha: entry.sha });
+      } else if (entry.type === "dir") {
+        files.push(...await listDirectory(entry.path));
+      } else {
+        throw new Error(`Não foi possível identificar um ficheiro em ${entry.path}.`);
+      }
+    }
+    return files;
+  };
+
+  return listDirectory(productDirectory);
+}
+
+async function deleteGitHubProductFolder(token, productId) {
+  const files = await getGitHubProductFiles(token, productId);
+  for (const file of files) {
+    const response = await fetch(
+      `https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/${encodeGitHubPath(file.path)}`,
+      {
+        method: "DELETE",
+        headers: {
+          ...getGitHubHeaders(token),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          message: `Delete images for product ${productId}`,
+          sha: file.sha,
+          branch: GITHUB_BRANCH,
+        }),
+      }
+    );
+    if (!response.ok) {
+      const details = await response.text();
+      console.error("Erro ao apagar imagem do produto no GitHub:", response.status, file.path, details);
+      throw new Error(`GitHub respondeu com HTTP ${response.status} ao apagar ${file.path}.`);
+    }
+  }
+}
+
 async function reserveProductImageNumber(env, productId) {
   const sequenceKey = `github-product-images:${productId}`;
   const current = await env.x2scale_orders.prepare(
@@ -499,6 +574,58 @@ function imageBytesToBase64(bytes) {
     chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + chunkSize)));
   }
   return btoa(chunks.join(""));
+}
+
+async function handleDeleteProduct(env, siteConfig, corsHeaders, productId) {
+  if (siteConfig.siteOrigin !== "https://vazerk.com") {
+    return jsonResponse({ error: "A eliminação de produtos só está disponível para Vazerk." }, 403, corsHeaders);
+  }
+  if (!isValidProductId(productId)) {
+    return jsonResponse({ error: "ID de produto inválido." }, 400, corsHeaders);
+  }
+  if (!env.x2scale_orders) {
+    return jsonResponse({ error: "Base de dados de produtos não configurada." }, 503, corsHeaders);
+  }
+  if (!env.GITHUB_TOKEN) {
+    return jsonResponse({ error: "O segredo GITHUB_TOKEN não está configurado no Worker." }, 503, corsHeaders);
+  }
+
+  let product;
+  try {
+    product = await env.x2scale_orders.prepare(
+      "SELECT product_id FROM products WHERE site_origin = ?1 AND product_id = ?2"
+    ).bind(siteConfig.siteOrigin, productId).first();
+  } catch (error) {
+    console.error("Erro ao procurar produto para apagar:", error);
+    return jsonResponse({ error: "Não foi possível verificar o produto." }, 500, corsHeaders);
+  }
+  if (!product) {
+    return jsonResponse({ error: "Produto não encontrado." }, 404, corsHeaders);
+  }
+
+  try {
+    await deleteGitHubProductFolder(env.GITHUB_TOKEN, productId);
+  } catch (error) {
+    console.error("Erro ao apagar imagens do produto:", error);
+    return jsonResponse({
+      error: "Não foi possível apagar todas as imagens no GitHub. O produto continua guardado; tenta novamente.",
+    }, 502, corsHeaders);
+  }
+
+  try {
+    const result = await env.x2scale_orders.prepare(
+      "DELETE FROM products WHERE site_origin = ?1 AND product_id = ?2"
+    ).bind(siteConfig.siteOrigin, productId).run();
+    if (result.meta.changes !== 1) {
+      return jsonResponse({ error: "O produto já não existe na base de dados." }, 404, corsHeaders);
+    }
+    return jsonResponse({ deleted: true, productId }, 200, corsHeaders);
+  } catch (error) {
+    console.error("Erro ao apagar produto da base de dados:", error);
+    return jsonResponse({
+      error: "As imagens foram apagadas, mas não foi possível apagar o produto da base de dados. Tenta novamente.",
+    }, 500, corsHeaders);
+  }
 }
 
 async function handleUploadProductImage(request, env, siteConfig, corsHeaders) {
@@ -638,7 +765,7 @@ function getSiteConfig(origin, env) {
 function getCorsHeaders(origin) {
   return {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Cache-Control": "no-store",
     "Vary": "Origin",
@@ -1139,7 +1266,7 @@ export default {
     }
 
     const productIdMatch = url.pathname.match(/^\/admin\/products\/([^/]+)$/);
-    if (productIdMatch && request.method === "PUT") {
+    if (productIdMatch && (request.method === "PUT" || request.method === "DELETE")) {
       const authorization = await authorizeAdmin(request, siteConfig, env, corsHeaders);
       if (authorization.response) {
         return authorization.response;
@@ -1149,6 +1276,9 @@ export default {
         productId = decodeURIComponent(productIdMatch[1]);
       } catch {
         return jsonResponse({ error: "ID de produto inválido." }, 400, corsHeaders);
+      }
+      if (request.method === "DELETE") {
+        return handleDeleteProduct(env, siteConfig, corsHeaders, productId);
       }
       return handleSaveProduct(request, env, siteConfig, corsHeaders, productId);
     }

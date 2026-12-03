@@ -177,10 +177,22 @@
             color: #b42318;
         }
 
+        .edit-delete {
+            border-color: #b42318;
+            background: #b42318;
+            color: #fff;
+        }
+
+        .edit-delete:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
         .edit-remove:focus-visible,
         .edit-add:focus-visible,
         .edit-back:focus-visible,
         .edit-save:focus-visible,
+        .edit-delete:focus-visible,
         .edit-field input:focus-visible,
         .edit-field textarea:focus-visible {
             outline: 2px solid #4070f4;
@@ -324,6 +336,7 @@
             <p class="edit-note" id="edit-status" role="status" aria-live="polite"></p>
             <div class="edit-actions">
                 <button class="edit-save" type="submit">Save changes</button>
+                <button class="edit-delete" id="delete-item" type="button">Delete item</button>
                 <a class="edit-back" href="/admin/items/">Back to items</a>
             </div>
         </form>
@@ -332,8 +345,8 @@
     <script src="/firebase-config.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-    <script src="/admin/items/items-api.js?v=2"></script>
-    <script src="/admin/items/edit.js?v=2"></script>
+    <script src="/admin/items/items-api.js?v=3"></script>
+    <script src="/admin/items/edit.js?v=3"></script>
     <script src="/navbar.js"></script>
 </body>
 </html>

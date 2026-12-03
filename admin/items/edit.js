@@ -284,6 +284,35 @@
                 saveButton.disabled = false;
             }
         });
+        document.getElementById("delete-item").addEventListener("click", async function () {
+            var status = document.getElementById("edit-status");
+            var deleteButton = document.getElementById("delete-item");
+            var saveButton = form.querySelector(".edit-save");
+            var confirmed = window.confirm(
+                "Delete " + (currentItem.name || "item") + " (ID " + itemId + ")? "
+                + "This also permanently deletes its GitHub image folder p/" + itemId + "/. "
+                + "The ID will not be reused."
+            );
+            if (!confirmed) {
+                return;
+            }
+
+            deleteButton.disabled = true;
+            saveButton.disabled = true;
+            status.textContent = "A apagar o item e as suas imagens...";
+            try {
+                if (!window.VazerkProductsApi
+                    || typeof window.VazerkProductsApi.deleteProduct !== "function") {
+                    throw new Error("O serviço de produtos não está disponível.");
+                }
+                await window.VazerkProductsApi.deleteProduct(itemId);
+                window.location.href = "/admin/items/";
+            } catch (error) {
+                status.textContent = error.message || "Não foi possível apagar o item.";
+                deleteButton.disabled = false;
+                saveButton.disabled = false;
+            }
+        });
 
         loading.hidden = true;
         form.hidden = false;

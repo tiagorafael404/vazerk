@@ -82,6 +82,21 @@
         return readResponse(response);
     }
 
+    async function deleteProduct(productId) {
+        var token = await getIdToken();
+        var response = await fetch(endpoint + "/admin/products/" + encodeURIComponent(productId), {
+            method: "DELETE",
+            headers: {
+                Authorization: "Bearer " + token,
+            },
+        });
+        var data = await readResponse(response);
+        if (data.deleted !== true || String(data.productId) !== String(productId)) {
+            throw new Error("O serviço não confirmou a eliminação do produto.");
+        }
+        return data;
+    }
+
     async function uploadProductImage(file, productId) {
         var token = await getIdToken();
         var formData = new FormData();
@@ -107,6 +122,7 @@
         getProducts: getProducts,
         reserveProductId: reserveProductId,
         saveProduct: saveProduct,
+        deleteProduct: deleteProduct,
         uploadProductImage: uploadProductImage,
     };
 })();
