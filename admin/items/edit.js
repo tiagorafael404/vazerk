@@ -12,6 +12,7 @@
     var optionList = document.getElementById("option-list");
     var optionTemplate = document.getElementById("option-row-template");
     var maxImages = 4;
+    var maxImageSize = 10 * 1024 * 1024;
     var imageKeys = ["image", "image2", "image3", "image4"];
 
     function showError(message, error) {
@@ -29,19 +30,42 @@
             var imageKey = row.dataset.imageKey;
             var imageNumber = imageKeys.indexOf(imageKey) + 1;
             var pathInput = row.querySelector(".image-path");
+            var fileInput = row.querySelector(".image-file");
             pathInput.id = "item-image-" + imageNumber;
             pathInput.name = imageKey;
-            pathInput.required = imageNumber === 1;
+            pathInput.required = imageNumber === 1
+                && !pathInput.value.trim()
+                && fileInput.files.length === 0;
+            fileInput.id = "item-image-file-" + imageNumber;
             row.querySelector(".image-label").htmlFor = pathInput.id;
             row.querySelector(".image-label").textContent = "Image " + imageNumber + " path";
+            row.querySelector(".image-file-label").htmlFor = fileInput.id;
+            row.querySelector(".image-file-label").textContent =
+                "Choose image " + imageNumber + " from device";
             row.querySelector(".image-remove").setAttribute("aria-label", "Remove image " + imageNumber);
         });
         imageAddButton.disabled = rows.length >= maxImages;
     }
 
+    function releaseLocalImagePreview(row) {
+        var previewUrl = row.dataset.localPreviewUrl;
+        if (previewUrl) {
+            URL.revokeObjectURL(previewUrl);
+            delete row.dataset.localPreviewUrl;
+        }
+    }
+
     function setImagePreview(row) {
         var path = row.querySelector(".image-path").value.trim();
         var preview = row.querySelector(".image-preview");
+        var file = row.querySelector(".image-file").files[0];
+        releaseLocalImagePreview(row);
+        if (file) {
+            row.dataset.localPreviewUrl = URL.createObjectURL(file);
+            preview.src = row.dataset.localPreviewUrl;
+            preview.hidden = false;
+            return;
+        }
         if (!path) {
             preview.removeAttribute("src");
             preview.hidden = true;
@@ -75,9 +99,28 @@
         var input = row.querySelector(".image-path");
         input.value = value || "";
         input.addEventListener("input", function () {
+            updateImageRows();
+            setImagePreview(row);
+        });
+        row.querySelector(".image-file").addEventListener("change", function (event) {
+            var file = event.target.files[0];
+            var fileName = row.querySelector(".image-file-name");
+            if (file && file.size > maxImageSize) {
+                event.target.value = "";
+                fileName.textContent = "No replacement selected";
+                updateImageRows();
+                setImagePreview(row);
+                document.getElementById("edit-status").textContent =
+                    "Each image must be no larger than 10 MB.";
+                return;
+            }
+            fileName.textContent = file ? file.name : "No replacement selected";
+            document.getElementById("edit-status").textContent = "";
+            updateImageRows();
             setImagePreview(row);
         });
         row.querySelector(".image-remove").addEventListener("click", function () {
+            releaseLocalImagePreview(row);
             row.remove();
             updateImageRows();
         });
@@ -167,17 +210,6 @@
                 category: document.getElementById("item-category").value.trim(),
                 description: document.getElementById("item-description").value.trim(),
             };
-            var imageNumber = 0;
-            imageList.querySelectorAll(".edit-image-row").forEach(function (row) {
-                var key;
-                var path = row.querySelector(".image-path").value.trim();
-                if (!path) {
-                    return;
-                }
-                imageNumber += 1;
-                key = imageNumber === 1 ? "image" : "image" + imageNumber;
-                product[key] = path;
-            });
             if (Number.isInteger(currentItem.golf)) {
                 product.golf = currentItem.golf;
             }
@@ -211,12 +243,38 @@
                 };
             }
 
-            status.textContent = "A guardar as alterações...";
             saveButton.disabled = true;
             try {
-                if (!window.VazerkProductsApi) {
+                if (!window.VazerkProductsApi
+                    || typeof window.VazerkProductsApi.saveProduct !== "function"
+                    || typeof window.VazerkProductsApi.uploadProductImage !== "function") {
                     throw new Error("O serviço de produtos não está disponível.");
                 }
+                var imageRows = Array.from(imageList.querySelectorAll(".edit-image-row"));
+                var imageNumber = 0;
+                for (var index = 0; index < imageRows.length; index += 1) {
+                    var row = imageRows[index];
+                    var pathInput = row.querySelector(".image-path");
+                    var fileInput = row.querySelector(".image-file");
+                    var file = fileInput.files[0];
+                    var path = pathInput.value.trim();
+                    if (file) {
+                        status.textContent = "A enviar a imagem " + (index + 1) + " para o GitHub...";
+                        path = await window.VazerkProductsApi.uploadProductImage(file, itemId);
+                        pathInput.value = path;
+                        fileInput.value = "";
+                        row.querySelector(".image-file-name").textContent = "Saved to " + path;
+                        updateImageRows();
+                        setImagePreview(row);
+                    }
+                    if (!path) {
+                        continue;
+                    }
+                    imageNumber += 1;
+                    product[imageNumber === 1 ? "image" : "image" + imageNumber] = path;
+                }
+
+                status.textContent = "A guardar as alterações...";
                 var result = await window.VazerkProductsApi.saveProduct(itemId, product);
                 document.getElementById("item-url").value = result.product.url;
                 status.textContent = "Alterações guardadas.";
@@ -229,6 +287,9 @@
 
         loading.hidden = true;
         form.hidden = false;
+        window.addEventListener("beforeunload", function () {
+            imageList.querySelectorAll(".edit-image-row").forEach(releaseLocalImagePreview);
+        });
     }
 
     if (!itemId) {
