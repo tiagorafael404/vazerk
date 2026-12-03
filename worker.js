@@ -1227,6 +1227,7 @@ export default {
     const origin = request.headers.get("Origin");
     const isLocalProductRequest = [
       "/products",
+      "/admin/status",
       "/admin/product-ids",
       "/admin/products",
       "/admin/product-images",
@@ -1263,6 +1264,14 @@ export default {
 
     if (url.pathname === "/products" && request.method === "GET") {
       return handleGetProducts(env, siteConfig, corsHeaders);
+    }
+
+    if (url.pathname === "/admin/status" && request.method === "GET") {
+      const authorization = await authorizeAdmin(request, siteConfig, env, corsHeaders);
+      if (authorization.response) {
+        return authorization.response;
+      }
+      return jsonResponse({ isAdmin: true }, 200, corsHeaders);
     }
 
     if (url.pathname === "/admin/product-ids" && request.method === "POST") {

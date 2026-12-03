@@ -7,6 +7,7 @@
   var authVisualStateKey = "loggedIn";
   var firebaseAuthInstance = null;
   var currentAuthUser = null;
+  var adminStatusRequest = 0;
 
   function setAccountNavLabel(loggedIn) {
     document.querySelectorAll(".nav-login a, .navbar-phone .nav3 .name a").forEach(function (link) {
@@ -161,6 +162,7 @@
     currentAuthUser = user || null;
     localStorage.setItem(authVisualStateKey, user ? "true" : "false");
     setAccountNavLabel(Boolean(user));
+    updateAdminEntry(user);
 
     document.querySelectorAll(".nav-login").forEach(function (button) {
       button.style.display = "block";
@@ -168,6 +170,49 @@
 
     document.querySelectorAll(".nav-logout").forEach(function (button) {
       button.style.display = "none";
+    });
+  }
+
+  function updateAdminEntry(user) {
+    var requestId = ++adminStatusRequest;
+    var entries = document.querySelectorAll(".account-admin");
+
+    entries.forEach(function (entry) {
+      entry.style.display = "none";
+    });
+
+    if (!user) {
+      return;
+    }
+
+    user.getIdToken().then(function (token) {
+      return fetch("https://x2scale.tiagorgc2002.workers.dev/admin/status", {
+        headers: {
+          Authorization: "Bearer " + token,
+        },
+      });
+    }).then(function (response) {
+      if (requestId !== adminStatusRequest) {
+        return null;
+      }
+      if (response.status === 401 || response.status === 403) {
+        return { isAdmin: false };
+      }
+      if (!response.ok) {
+        throw new Error("O serviço de autenticação respondeu com HTTP " + response.status + ".");
+      }
+      return response.json();
+    }).then(function (data) {
+      if (requestId !== adminStatusRequest || !data || data.isAdmin !== true) {
+        return;
+      }
+      entries.forEach(function (entry) {
+        entry.style.display = "";
+      });
+    }).catch(function (error) {
+      if (requestId === adminStatusRequest) {
+        console.error("Erro ao verificar permissões de administrador:", error);
+      }
     });
   }
 

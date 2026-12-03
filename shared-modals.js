@@ -164,6 +164,7 @@
           '<ul class="account-content">' +
             '<li class="account-orders"><a href="/orders.html">My Orders</a></li>' +
             '<li class="account-cart"><a href="/cart.html">Cart</a></li>' +
+            '<li class="account-admin" style="display:none"><a>Admin</a></li>' +
             '<li class="account-login"><a>Logout</a></li>' +
           '</ul>' +
         '</div>' +
