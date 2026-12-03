@@ -320,6 +320,14 @@ async function handleSaveProduct(request, env, siteConfig, corsHeaders, productI
     return jsonResponse({ error: "JSON inválido." }, 400, corsHeaders);
   }
 
+  let cleanupImagePaths = [];
+  if (data && Object.prototype.hasOwnProperty.call(data, "cleanupImagePaths")) {
+    if (!Array.isArray(data.cleanupImagePaths) || data.cleanupImagePaths.length > 32) {
+      return jsonResponse({ error: "A lista de imagens antigas é inválida." }, 400, corsHeaders);
+    }
+    cleanupImagePaths = Array.from(new Set(data.cleanupImagePaths));
+  }
+
   const isNewProduct = !productId;
   if (isNewProduct) {
     const requestedId = data && data.id;
@@ -345,6 +353,15 @@ async function handleSaveProduct(request, env, siteConfig, corsHeaders, productI
     ).bind(siteConfig.siteOrigin, productId).first();
     if (!existing) {
       return jsonResponse({ error: "Produto não encontrado." }, 404, corsHeaders);
+    }
+  }
+
+  if (cleanupImagePaths.length > 0) {
+    if (isNewProduct || cleanupImagePaths.some((path) => !isGitHubProductImagePath(path, productId))) {
+      return jsonResponse({ error: "A lista de imagens antigas contém caminhos inválidos." }, 400, corsHeaders);
+    }
+    if (!env.GITHUB_TOKEN) {
+      return jsonResponse({ error: "O segredo GITHUB_TOKEN não está configurado no Worker." }, 503, corsHeaders);
     }
   }
 
@@ -389,7 +406,6 @@ async function handleSaveProduct(request, env, siteConfig, corsHeaders, productI
       ).run();
     }
 
-    return jsonResponse({ product }, isNewProduct ? 201 : 200, corsHeaders);
   } catch (error) {
     if (isNewProduct && /UNIQUE constraint failed/.test(String(error.message))) {
       return jsonResponse({ error: "Já existe um produto com este ID." }, 409, corsHeaders);
@@ -397,6 +413,36 @@ async function handleSaveProduct(request, env, siteConfig, corsHeaders, productI
     console.error("Erro ao guardar produto:", error);
     return jsonResponse({ error: "Não foi possível guardar o produto." }, 500, corsHeaders);
   }
+
+  if (cleanupImagePaths.length > 0) {
+    const referencedImagePaths = new Set(
+      ["image", "image2", "image3", "image4"]
+        .map((key) => product[key])
+        .filter((path) => typeof path === "string")
+    );
+    const pathsToDelete = cleanupImagePaths.filter((path) => !referencedImagePaths.has(path));
+    try {
+      const files = await getGitHubProductFiles(env.GITHUB_TOKEN, productId);
+      const filesByPath = new Map(files.map((file) => [file.path, file]));
+      for (const path of pathsToDelete) {
+        const file = filesByPath.get(path);
+        if (file) {
+          await deleteGitHubProductFile(
+            env.GITHUB_TOKEN,
+            file,
+            `Remove replaced image for product ${productId}`
+          );
+        }
+      }
+    } catch (error) {
+      console.error("O produto foi guardado, mas não foi possível apagar imagens antigas:", error);
+      return jsonResponse({
+        error: "O produto foi guardado, mas não foi possível apagar as imagens antigas. " + error.message,
+      }, 502, corsHeaders);
+    }
+  }
+
+  return jsonResponse({ product }, isNewProduct ? 201 : 200, corsHeaders);
 }
 
 function getGitHubHeaders(token) {
@@ -410,6 +456,12 @@ function getGitHubHeaders(token) {
 
 function encodeGitHubPath(path) {
   return path.split("/").map(encodeURIComponent).join("/");
+}
+
+function isGitHubProductImagePath(path, productId) {
+  return typeof path === "string"
+    && path.startsWith(`p/${productId}/`)
+    && /^p\/[A-Za-z0-9_-]+\/\d{2,}\.(?:jpg|png|webp|gif)$/.test(path);
 }
 
 function getStripeProductImageUrl(imagePath, siteOrigin) {
@@ -475,27 +527,73 @@ async function getGitHubProductFiles(token, productId) {
 async function deleteGitHubProductFolder(token, productId) {
   const files = await getGitHubProductFiles(token, productId);
   for (const file of files) {
-    const response = await fetch(
-      `https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/${encodeGitHubPath(file.path)}`,
-      {
-        method: "DELETE",
-        headers: {
-          ...getGitHubHeaders(token),
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          message: `Delete images for product ${productId}`,
-          sha: file.sha,
-          branch: GITHUB_BRANCH,
-        }),
-      }
-    );
-    if (!response.ok) {
-      const details = await response.text();
-      console.error("Erro ao apagar imagem do produto no GitHub:", response.status, file.path, details);
-      throw new Error(`GitHub respondeu com HTTP ${response.status} ao apagar ${file.path}.`);
-    }
+    await deleteGitHubProductFile(token, file, `Delete images for product ${productId}`);
   }
+}
+
+async function deleteGitHubProductFile(token, file, message) {
+  const response = await fetch(
+    `https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/${encodeGitHubPath(file.path)}`,
+    {
+      method: "DELETE",
+      headers: {
+        ...getGitHubHeaders(token),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        message,
+        sha: file.sha,
+        branch: GITHUB_BRANCH,
+      }),
+    }
+  );
+  if (!response.ok) {
+    const details = await response.text();
+    console.error("Erro ao apagar imagem do produto no GitHub:", response.status, file.path, details);
+    throw new Error(`GitHub respondeu com HTTP ${response.status} ao apagar ${file.path}.`);
+  }
+}
+
+async function replaceGitHubProductImage(token, productId, imageNumber, extension, bytes, previousPath) {
+  const paddedNumber = String(imageNumber).padStart(2, "0");
+  const imagePath = `p/${productId}/${paddedNumber}.${extension}`;
+  const files = await getGitHubProductFiles(token, productId);
+  const existingTarget = files.find((file) => file.path === imagePath);
+  const response = await fetch(
+    `https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/${encodeGitHubPath(imagePath)}`,
+    {
+      method: "PUT",
+      headers: {
+        ...getGitHubHeaders(token),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        message: `Replace image ${paddedNumber} for product ${productId}`,
+        content: imageBytesToBase64(bytes),
+        branch: GITHUB_BRANCH,
+        ...(existingTarget ? { sha: existingTarget.sha } : {}),
+      }),
+    }
+  );
+  if (!response.ok) {
+    const details = await response.text();
+    console.error("Erro ao substituir imagem do produto no GitHub:", response.status, imagePath, details);
+    throw new Error(`GitHub respondeu com HTTP ${response.status} ao substituir ${imagePath}.`);
+  }
+
+  const filesToDelete = files.filter((file) => {
+    const filename = file.path.slice(file.path.lastIndexOf("/") + 1);
+    const hasSameNumber = filename.startsWith(`${paddedNumber}.`);
+    return file.path !== imagePath
+      && isGitHubProductImagePath(file.path, productId)
+      && (hasSameNumber || file.path === previousPath);
+  });
+  const cleanupPaths = new Set(filesToDelete.map((file) => file.path));
+  if (previousPath && previousPath !== imagePath) {
+    cleanupPaths.add(previousPath);
+  }
+
+  return { path: imagePath, cleanupPaths: Array.from(cleanupPaths) };
 }
 
 async function reserveProductImageNumber(env, productId) {
@@ -698,6 +796,22 @@ async function handleUploadProductImage(request, env, siteConfig, corsHeaders) {
   if (!extension) {
     return jsonResponse({ error: "Formato não suportado. Usa JPEG, PNG, WebP ou GIF." }, 400, corsHeaders);
   }
+  const imageNumberValue = formData.get("imageNumber");
+  let replacementNumber = null;
+  if (imageNumberValue !== null) {
+    if (typeof imageNumberValue !== "string" || !/^[1-4]$/.test(imageNumberValue)) {
+      return jsonResponse({ error: "A posição da imagem a substituir é inválida." }, 400, corsHeaders);
+    }
+    replacementNumber = Number(imageNumberValue);
+  }
+  const previousPathValue = formData.get("previousPath");
+  let previousPath = null;
+  if (previousPathValue !== null) {
+    if (replacementNumber === null || !isGitHubProductImagePath(previousPathValue, productId)) {
+      return jsonResponse({ error: "O caminho da imagem anterior é inválido." }, 400, corsHeaders);
+    }
+    previousPath = previousPathValue;
+  }
 
   let bytes;
   try {
@@ -707,6 +821,25 @@ async function handleUploadProductImage(request, env, siteConfig, corsHeaders) {
   }
   if (!hasValidImageSignature(bytes, mimeType)) {
     return jsonResponse({ error: "O conteúdo do ficheiro não corresponde ao formato de imagem indicado." }, 400, corsHeaders);
+  }
+
+  if (replacementNumber !== null) {
+    try {
+      const replacement = await replaceGitHubProductImage(
+        env.GITHUB_TOKEN,
+        productId,
+        replacementNumber,
+        extension,
+        bytes,
+        previousPath
+      );
+      return jsonResponse(replacement, 200, corsHeaders);
+    } catch (error) {
+      console.error("Erro ao substituir imagem no GitHub:", error);
+      return jsonResponse({
+        error: error.message || "Não foi possível substituir a imagem no GitHub.",
+      }, 502, corsHeaders);
+    }
   }
 
   try {
@@ -731,7 +864,7 @@ async function handleUploadProductImage(request, env, siteConfig, corsHeaders) {
       );
 
       if (response.ok) {
-        return jsonResponse({ path: imagePath }, 201, corsHeaders);
+        return jsonResponse({ path: imagePath, cleanupPaths: [] }, 201, corsHeaders);
       }
       if (response.status === 409 || response.status === 422) {
         continue;

@@ -97,11 +97,23 @@
         return data;
     }
 
-    async function uploadProductImage(file, productId) {
+    async function uploadProductImage(file, productId, imageNumber, previousPath) {
         var token = await getIdToken();
         var formData = new FormData();
         formData.append("image", file, file.name);
         formData.append("productId", productId);
+        if (imageNumber) {
+            formData.append("imageNumber", String(imageNumber));
+        }
+        if (imageNumber && previousPath) {
+            var normalizedPreviousPath = previousPath.replace(/^\/+/, "");
+            var productImagePathPattern = new RegExp(
+                "^p/" + productId + "/\\d{2,}\\.(?:jpg|png|webp|gif)$"
+            );
+            if (productImagePathPattern.test(normalizedPreviousPath)) {
+                formData.append("previousPath", normalizedPreviousPath);
+            }
+        }
 
         var response = await fetch(endpoint + "/admin/product-images", {
             method: "POST",
@@ -112,10 +124,17 @@
         });
         var data = await readResponse(response);
         if (typeof data.path !== "string"
-            || !/^p\/[A-Za-z0-9_-]+\/\d{2,}\.(?:jpg|png|webp|gif)$/.test(data.path)) {
-            throw new Error("O serviço devolveu um caminho de imagem inválido.");
+            || !/^p\/[A-Za-z0-9_-]+\/\d{2,}\.(?:jpg|png|webp|gif)$/.test(data.path)
+            || !Array.isArray(data.cleanupPaths)
+            || data.cleanupPaths.some(function (path) {
+                return typeof path !== "string"
+                    || !new RegExp(
+                        "^p/" + productId + "/\\d{2,}\\.(?:jpg|png|webp|gif)$"
+                    ).test(path);
+            })) {
+            throw new Error("O serviço devolveu dados de imagem inválidos.");
         }
-        return data.path;
+        return data;
     }
 
     window.VazerkProductsApi = {

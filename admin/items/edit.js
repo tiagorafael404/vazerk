@@ -251,6 +251,7 @@
                     throw new Error("O serviço de produtos não está disponível.");
                 }
                 var imageRows = Array.from(imageList.querySelectorAll(".edit-image-row"));
+                var cleanupImagePaths = new Set();
                 var imageNumber = 0;
                 for (var index = 0; index < imageRows.length; index += 1) {
                     var row = imageRows[index];
@@ -260,7 +261,16 @@
                     var path = pathInput.value.trim();
                     if (file) {
                         status.textContent = "A enviar a imagem " + (index + 1) + " para o GitHub...";
-                        path = await window.VazerkProductsApi.uploadProductImage(file, itemId);
+                        var uploadResult = await window.VazerkProductsApi.uploadProductImage(
+                            file,
+                            itemId,
+                            path ? index + 1 : null,
+                            path
+                        );
+                        path = uploadResult.path;
+                        uploadResult.cleanupPaths.forEach(function (cleanupPath) {
+                            cleanupImagePaths.add(cleanupPath);
+                        });
                         pathInput.value = path;
                         fileInput.value = "";
                         row.querySelector(".image-file-name").textContent = "Saved to " + path;
@@ -274,6 +284,9 @@
                     product[imageNumber === 1 ? "image" : "image" + imageNumber] = path;
                 }
 
+                if (cleanupImagePaths.size > 0) {
+                    product.cleanupImagePaths = Array.from(cleanupImagePaths);
+                }
                 status.textContent = "A guardar as alterações...";
                 var result = await window.VazerkProductsApi.saveProduct(itemId, product);
                 document.getElementById("item-url").value = result.product.url;
