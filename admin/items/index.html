@@ -550,7 +550,7 @@
                 if (file && file.size > 10 * 1024 * 1024) {
                     fileInput.value = "";
                     row.querySelector(".image-file-name").textContent = row.dataset.savedImagePath
-                        ? "Saved to " + row.dataset.savedImagePath
+                        ? "Image saved"
                         : "No image selected";
                     document.getElementById("create-status").textContent = "Cada imagem deve ter no máximo 10 MB.";
                     updateImageRows();
@@ -563,7 +563,7 @@
                     document.getElementById("create-status").textContent = "";
                 } else {
                     row.querySelector(".image-file-name").textContent = row.dataset.savedImagePath
-                        ? "Saved to " + row.dataset.savedImagePath
+                        ? "Image saved"
                         : "No image selected";
                 }
                 updateImageRows();
@@ -684,7 +684,7 @@
                             imagePath = uploadResult.path;
                             row.dataset.savedImagePath = imagePath;
                             fileInput.value = "";
-                            row.querySelector(".image-file-name").textContent = "Saved to " + imagePath;
+                            row.querySelector(".image-file-name").textContent = "Image uploaded";
                             updateImageRows();
                             setImagePreview(row);
                         }

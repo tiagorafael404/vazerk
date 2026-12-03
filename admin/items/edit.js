@@ -29,16 +29,8 @@
         rows.forEach(function (row) {
             var imageKey = row.dataset.imageKey;
             var imageNumber = imageKeys.indexOf(imageKey) + 1;
-            var pathInput = row.querySelector(".image-path");
             var fileInput = row.querySelector(".image-file");
-            pathInput.id = "item-image-" + imageNumber;
-            pathInput.name = imageKey;
-            pathInput.required = imageNumber === 1
-                && !pathInput.value.trim()
-                && fileInput.files.length === 0;
             fileInput.id = "item-image-file-" + imageNumber;
-            row.querySelector(".image-label").htmlFor = pathInput.id;
-            row.querySelector(".image-label").textContent = "Image " + imageNumber + " path";
             row.querySelector(".image-file-label").htmlFor = fileInput.id;
             row.querySelector(".image-file-label").textContent =
                 "Choose image " + imageNumber + " from device";
@@ -98,10 +90,6 @@
         row.dataset.imageKey = imageKey;
         var input = row.querySelector(".image-path");
         input.value = value || "";
-        input.addEventListener("input", function () {
-            updateImageRows();
-            setImagePreview(row);
-        });
         row.querySelector(".image-file").addEventListener("change", function (event) {
             var file = event.target.files[0];
             var fileName = row.querySelector(".image-file-name");
@@ -273,7 +261,7 @@
                         });
                         pathInput.value = path;
                         fileInput.value = "";
-                        row.querySelector(".image-file-name").textContent = "Saved to " + path;
+                        row.querySelector(".image-file-name").textContent = "Image uploaded";
                         updateImageRows();
                         setImagePreview(row);
                     }
@@ -284,6 +272,10 @@
                     product[imageNumber === 1 ? "image" : "image" + imageNumber] = path;
                 }
 
+                if (imageNumber === 0) {
+                    status.textContent = "Keep or choose at least one product image.";
+                    return;
+                }
                 if (cleanupImagePaths.size > 0) {
                     product.cleanupImagePaths = Array.from(cleanupImagePaths);
                 }
