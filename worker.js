@@ -412,6 +412,21 @@ function encodeGitHubPath(path) {
   return path.split("/").map(encodeURIComponent).join("/");
 }
 
+function getStripeProductImageUrl(imagePath, siteOrigin) {
+  if (typeof imagePath !== "string" || !imagePath.trim()) {
+    return null;
+  }
+  if (/^https?:\/\//i.test(imagePath)) {
+    return imagePath;
+  }
+
+  const normalizedPath = imagePath.replace(/^\/+/, "");
+  if (normalizedPath.startsWith("p/")) {
+    return `https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_BRANCH}/${encodeGitHubPath(normalizedPath)}`;
+  }
+  return new URL(imagePath, `${siteOrigin}/`).href;
+}
+
 async function getGitHubProductFiles(token, productId) {
   const productDirectory = `p/${productId}`;
   const listDirectory = async (directory) => {
@@ -890,6 +905,9 @@ async function handleCreateCheckout(request, env, origin, siteConfig, user, cors
       unitAmount: String(unitAmount),
       url: productUrl,
       productId: String(productId),
+      images: ["image", "image2", "image3", "image4"]
+        .map((key) => getStripeProductImageUrl(product[key], origin))
+        .filter(Boolean),
     });
   }
 
@@ -911,6 +929,12 @@ async function handleCreateCheckout(request, env, origin, siteConfig, user, cors
     params.append(`line_items[${index}][price_data][currency]`, "eur");
     params.append(`line_items[${index}][price_data][unit_amount]`, lineItem.unitAmount);
     params.append(`line_items[${index}][price_data][product_data][name]`, lineItem.name);
+    lineItem.images.forEach((imageUrl, imageIndex) => {
+      params.append(
+        `line_items[${index}][price_data][product_data][images][${imageIndex}]`,
+        imageUrl
+      );
+    });
     params.append(
       `line_items[${index}][price_data][product_data][description]`,
       lineItem.url
