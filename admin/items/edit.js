@@ -68,6 +68,14 @@
         preview.hidden = false;
     }
 
+    function getManagedImagePath(path) {
+        var normalizedPath = String(path || "").replace(/^\/+/, "");
+        var isImagePath = /^p\/[A-Za-z0-9_-]+\/\d{2,}\.(?:jpg|png|webp|gif)$/.test(normalizedPath);
+        return isImagePath && normalizedPath.indexOf("p/" + itemId + "/") === 0
+            ? normalizedPath
+            : null;
+    }
+
     function addImageRow(value, requestedKey) {
         if (imageList.querySelectorAll(".edit-image-row").length >= maxImages) {
             return;
@@ -108,6 +116,10 @@
             setImagePreview(row);
         });
         row.querySelector(".image-remove").addEventListener("click", function () {
+            var removedPath = getManagedImagePath(input.value);
+            if (removedPath) {
+                removedImagePaths.add(removedPath);
+            }
             releaseLocalImagePreview(row);
             row.remove();
             updateImageRows();
@@ -151,6 +163,7 @@
 
     function populateItem(item) {
         var currentItem = item;
+        var removedImagePaths = new Set();
         document.getElementById("item-id").value = item.id;
         document.getElementById("item-url").value = item.url || "item.html?item=" + item.id;
         document.getElementById("item-name").value = item.name || "";
@@ -239,7 +252,7 @@
                     throw new Error("O serviço de produtos não está disponível.");
                 }
                 var imageRows = Array.from(imageList.querySelectorAll(".edit-image-row"));
-                var cleanupImagePaths = new Set();
+                var cleanupImagePaths = new Set(removedImagePaths);
                 var imageNumber = 0;
                 for (var index = 0; index < imageRows.length; index += 1) {
                     var row = imageRows[index];
