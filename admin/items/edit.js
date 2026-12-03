@@ -321,9 +321,8 @@
 
         deleteButton.addEventListener("click", function () {
             deleteConfirmationDescription.textContent =
-                "Delete " + (currentItem.name || "item") + " (ID " + itemId + ")? "
-                + "This also permanently deletes its GitHub image folder p/" + itemId + "/. "
-                + "The ID will not be reused.";
+                "Delete " + (currentItem.name || "this item")
+                + " and its images? This cannot be undone.";
             previousBodyOverflow = document.body.style.overflow;
             document.body.style.overflow = "hidden";
             deleteConfirmation.hidden = false;
