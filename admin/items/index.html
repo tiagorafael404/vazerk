@@ -6,7 +6,7 @@
     <title>Items - Admin - Vazerk</title>
     <base href="/">
     <link rel="icon" href="/logo.ico" type="image/x-icon">
-    <link rel="stylesheet" href="/home/css.css?v=2">
+    <link rel="stylesheet" href="/home/css.css">
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Fjalla+One|Libre+Baskerville">
     <link href="https://unpkg.com/boxicons@2.1.2/css/boxicons.min.css" rel="stylesheet">
@@ -92,15 +92,15 @@
             box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
         }
 
-        .items-view .items {
+        .items-view .products {
             width: 100%;
         }
 
-        .items .admin-item {
+        .products .admin-item {
             cursor: pointer;
         }
 
-        .items .admin-item:focus-visible {
+        .products .admin-item:focus-visible {
             outline: 3px solid #4070f4;
             outline-offset: 3px;
             border-radius: 25px;
@@ -323,9 +323,9 @@
 
         <section class="items-view" id="list-view" aria-labelledby="items-list-title">
             <h2 id="items-list-title">All Items</h2>
-            <div class="items">
+            <div class="products">
                 <p class="items-load-error" id="items-load-error" role="alert" hidden></p>
-                <ul id="items-list" aria-label="All products"></ul>
+                <ul id="products-list" aria-label="All products"></ul>
             </div>
         </section>
 
@@ -707,7 +707,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script src="/admin/items/items-api.js?v=2"></script>
-    <script src="/admin/items/items.js?v=2"></script>
+    <script src="/admin/items/items.js"></script>
     <script src="/navbar.js"></script>
 </body>
 </html>

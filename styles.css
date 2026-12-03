@@ -40,7 +40,7 @@ body {
 
 
 
-.item_name a{
+.product_name a{
     font-family: "Space Mono", monospace;
     text-shadow: 1px 2px 1px white;
 
@@ -48,7 +48,7 @@ body {
 
 
 
-.item_price a{
+.product_price a{
     font-family: "Fjalla One", sans-serif;
     letter-spacing: 2px;
     text-shadow: 1px 2px 1px white;
@@ -914,13 +914,13 @@ body {
         width: 100%;
     }
 
-    .p-container .item_name {
+    .p-container .product_name {
         width: 100%;
         height: auto;
         margin: auto auto 15 auto;
     }
 
-    .p-container .item_name a {
+    .p-container .product_name a {
         text-decoration: none;
         color: black;
         text-transform: none;
@@ -931,7 +931,7 @@ body {
         font-weight: bold;
     }
 
-    .p-container .item_description {
+    .p-container .product_description {
 
         width: 100%;
         height: auto;
@@ -939,7 +939,7 @@ body {
 
     }
 
-    .p-container .item_description a {
+    .p-container .product_description a {
         text-decoration: none;
         color: black;
         text-transform: none;
@@ -952,14 +952,14 @@ body {
 
 
 
-    .p-container .item_price {
+    .p-container .product_price {
 
         width: 100%;
         height: auto;
         margin: 20 auto 5 auto;
     }
 
-    .p-container .item_price a {
+    .p-container .product_price a {
         text-decoration: none;
         color: black;
         text-transform: uppercase;
@@ -2209,13 +2209,13 @@ body {
         width: 100%;
     }
 
-    .p-container .item_name {
+    .p-container .product_name {
         width: 100%;
         height: auto;
         margin: auto auto 15 auto;
     }
 
-    .p-container .item_name a {
+    .p-container .product_name a {
         text-decoration: none;
         color: black;
         text-transform: none;
@@ -2227,7 +2227,7 @@ body {
         
     }
 
-    .p-container .item_description {
+    .p-container .product_description {
 
         width: 100%;
         height: auto;
@@ -2235,7 +2235,7 @@ body {
 
     }
 
-    .p-container .item_description a {
+    .p-container .product_description a {
         text-decoration: none;
         color: black;
         text-transform: none;
@@ -2388,13 +2388,13 @@ body {
 
     }
 
-    .p-container .item_price {
+    .p-container .product_price {
         width: 100%;
         height: 30;
         margin: 20 auto 15 0;
     }
 
-    .p-container .item_price a {
+    .p-container .product_price a {
         text-decoration: none;
         color: black;
         text-transform: none;

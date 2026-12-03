@@ -196,7 +196,7 @@
           }
         });
 
-        var productsContainer = document.querySelector(".items");
+        var productsContainer = document.querySelector(".products");
         var productsList = productsContainer ? productsContainer.querySelector("ul") : null;
 
         function compareByNameThenId(a, b) {
@@ -224,7 +224,7 @@
         }
 
         function fillProductLi(li, item) {
-          var productLink = li.querySelector(".item-link");
+          var productLink = li.querySelector(".product-link");
           var nameLink = li.querySelector(".name-link");
           var priceText = li.querySelector(".price-text");
           var imageDiv = li.querySelector(".image");
@@ -251,7 +251,7 @@
           var li = document.createElement("li");
           li.innerHTML =
             '<div class="area">'
-            + '<a class="item-link" href="#">'
+            + '<a class="product-link" href="#">'
             + '<div class="image"></div>'
             + "</a>"
             + '<div class="info">'
@@ -387,8 +387,8 @@
         currentDetailItem = detailItem;
 
         if (!detailItem) {
-          var productNameFallback = document.querySelector(".item_name a");
-          var productPriceFallback = document.querySelector(".item_price a");
+          var productNameFallback = document.querySelector(".product_name a");
+          var productPriceFallback = document.querySelector(".product_price a");
           var optionsTitleFallback = document.querySelector(".options_title a");
 
           if (productNameFallback) {
@@ -412,9 +412,9 @@
           return;
         }
 
-        var productName = document.querySelector(".item_name a");
-        var productPrice = document.querySelector(".item_price a");
-        var productDescription = document.querySelector(".item_description a");
+        var productName = document.querySelector(".product_name a");
+        var productPrice = document.querySelector(".product_price a");
+        var productDescription = document.querySelector(".product_description a");
         var optionsTitle = document.querySelector(".options_title a");
         var optionsTitleContainer = document.querySelector(".options_title");
         var cartLink = document.getElementById("cartLink");

@@ -192,8 +192,8 @@
   function createCartRow(cartItem, product) {
     var row = cartElements.template.content.firstElementChild.cloneNode(true);
     var cells = row.querySelectorAll('[role="cell"]');
-    var image = row.querySelector(".cart-item-image");
-    var name = row.querySelector(".cart-item-name");
+    var image = row.querySelector(".cart-product-image");
+    var name = row.querySelector(".cart-product-name");
     var removeButton = row.querySelector(".cart-remove-button");
     var displayName = product ? product.name : "Unavailable product (" + cartItem.productId + ")";
     var priceInCents = product ? getPriceInCents(product.price) : null;

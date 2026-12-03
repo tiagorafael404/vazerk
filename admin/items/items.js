@@ -1,5 +1,5 @@
 (function () {
-    var productsList = document.getElementById("items-list");
+    var productsList = document.getElementById("products-list");
     var loadError = document.getElementById("items-load-error");
 
     function openEditPage(itemId) {

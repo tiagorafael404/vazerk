@@ -84,7 +84,7 @@
       var placeholder = row.querySelector(".order-details-image-placeholder");
       var product = getProductForOrderItem(item, products);
 
-      row.querySelector(".order-details-item-name").textContent = item.name;
+      row.querySelector(".order-details-product-name").textContent = item.name;
       row.querySelector(".order-details-quantity").textContent =
         "Quantity: " + item.quantity;
       row.querySelector(".order-details-unit-price").textContent =

@@ -129,7 +129,7 @@
             border-top: 1px solid #e8e8e8;
         }
 
-        .order-details-item-info {
+        .order-details-product {
             display: flex;
             align-items: center;
             min-width: 0;
@@ -153,7 +153,7 @@
             font-size: 28px;
         }
 
-        .order-details-item-name {
+        .order-details-product-name {
             margin: 0;
             color: #111;
             font-size: 16px;
@@ -273,11 +273,11 @@
 
     <template id="order-details-item-template">
         <li class="order-details-item">
-            <div class="order-details-item-info">
+            <div class="order-details-product">
                 <img class="order-details-image" alt="" hidden>
                 <span class="order-details-image-placeholder" aria-hidden="true"><i class="bx bx-package"></i></span>
                 <div>
-                    <h2 class="order-details-item-name"></h2>
+                    <h2 class="order-details-product-name"></h2>
                     <span class="order-details-quantity"></span>
                     <span class="order-details-unit-price"></span>
                 </div>
@@ -292,6 +292,6 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
     <script src="cookies.js"></script>
     <script src="navbar.js"></script>
-    <script src="order-details.js?v=2"></script>
+    <script src="order-details.js"></script>
 </body>
 </html>
