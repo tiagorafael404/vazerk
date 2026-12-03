@@ -214,9 +214,17 @@
 
         .image-row {
             display: grid;
-            grid-template-columns: minmax(0, 1fr) auto;
-            align-items: end;
+            grid-template-columns: 84px minmax(0, 1fr) auto;
+            align-items: center;
             gap: 12px;
+        }
+
+        .image-row .image-preview-wrap {
+            width: 84px;
+            height: 84px;
+            overflow: hidden;
+            border-radius: 8px;
+            background: #f3f3f3;
         }
 
         .image-row .item-field {
@@ -224,7 +232,7 @@
         }
 
         .image-row .image-file-label {
-            margin-top: 8px;
+            margin-top: 0;
         }
 
         .image-row .image-file-name {
@@ -233,10 +241,8 @@
 
         .image-row img {
             display: block;
-            width: 84px;
-            height: 84px;
-            margin-top: 8px;
-            border-radius: 8px;
+            width: 100%;
+            height: 100%;
             object-fit: cover;
         }
 
@@ -304,7 +310,12 @@
             }
 
             .image-row {
-                grid-template-columns: 1fr;
+                grid-template-columns: 72px minmax(0, 1fr) auto;
+            }
+
+            .image-row .image-preview-wrap {
+                width: 72px;
+                height: 72px;
             }
         }
     </style>
@@ -359,21 +370,25 @@
                     <h2 id="create-images-title">Product images</h2>
                     <div class="image-list" id="image-list">
                         <div class="image-row">
+                            <div class="image-preview-wrap">
+                                <img class="image-preview" alt="Preview of image 1" hidden>
+                            </div>
                             <div class="item-field">
                                 <label class="image-file-label" for="item-image-file-1">Choose image 1 from device</label>
                                 <input class="image-file" id="item-image-file-1" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required>
                                 <small class="image-file-name">No image selected</small>
-                                <img class="image-preview" alt="Preview of image 1" hidden>
                             </div>
                             <button class="image-remove" type="button" aria-label="Remove image 1">Remove</button>
                         </div>
                         <template id="image-row-template">
                             <div class="image-row">
+                                <div class="image-preview-wrap">
+                                    <img class="image-preview" alt="Product image preview" hidden>
+                                </div>
                                 <div class="item-field">
                                     <label class="image-file-label">Choose image from device</label>
                                     <input class="image-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
                                     <small class="image-file-name">No image selected</small>
-                                    <img class="image-preview" alt="Product image preview" hidden>
                                 </div>
                                 <button class="image-remove" type="button">Remove</button>
                             </div>
