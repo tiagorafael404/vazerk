@@ -160,7 +160,8 @@
         .edit-remove,
         .edit-add,
         .edit-back,
-        .edit-save {
+        .edit-save,
+        .edit-delete {
             min-height: 42px;
             padding: 10px 18px;
             border: 1px solid #222;
@@ -177,14 +178,10 @@
             color: #b42318;
         }
 
-        .edit-delete {
-            border-color: #b42318;
-            background: #b42318;
-            color: #fff;
-        }
-
         .edit-delete:disabled {
-            opacity: 0.6;
+            border-color: #aaa;
+            background: #aaa;
+            color: #fff;
             cursor: not-allowed;
         }
 
@@ -203,7 +200,19 @@
             display: flex;
             flex-wrap: wrap;
             align-items: center;
+            justify-content: space-between;
             gap: 12px;
+        }
+
+        .edit-primary-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .edit-delete {
+            margin-left: auto;
         }
 
         .edit-back {
@@ -335,9 +344,11 @@
             <p class="edit-note">Product information is saved to D1. Image files remain in the GitHub site repository.</p>
             <p class="edit-note" id="edit-status" role="status" aria-live="polite"></p>
             <div class="edit-actions">
-                <button class="edit-save" type="submit">Save changes</button>
+                <div class="edit-primary-actions">
+                    <button class="edit-save" type="submit">Save changes</button>
+                    <a class="edit-back" href="/admin/items/">Back to items</a>
+                </div>
                 <button class="edit-delete" id="delete-item" type="button">Delete item</button>
-                <a class="edit-back" href="/admin/items/">Back to items</a>
             </div>
         </form>
     </main>
