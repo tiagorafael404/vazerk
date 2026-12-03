@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Tutorial para recriar o painel admin e a gestão de produtos do Vazerk noutro site.">
+    <title>Guia Admin e Items</title>
+    <link rel="icon" href="/logo.ico" type="image/x-icon">
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Fjalla+One|Libre+Baskerville">
+    <style>
+        .book-page {
+            width: min(100% - 32px, 1040px);
+            margin: 40px auto 80px;
+        }
+
+        .book-page h1,
+        .book-page h2,
+        .book-page h3 {
+            font-family: "Fjalla One", sans-serif;
+            font-weight: normal;
+            text-transform: uppercase;
+        }
+
+        .book-hero,
+        .book-section,
+        .book-toc {
+            padding: 24px;
+            border: 1px solid #e7e7e7;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.05);
+        }
+
+        .book-hero {
+            margin-bottom: 20px;
+        }
+
+        .book-hero h1 {
+            margin: 0 0 10px;
+            font-size: clamp(30px, 5vw, 46px);
+        }
+
+        .book-hero p,
+        .book-section p,
+        .book-section li {
+            line-height: 1.65;
+        }
+
+        .book-lead {
+            max-width: 760px;
+            margin: 0;
+            color: #555;
+        }
+
+        .book-warning,
+        .book-tip,
+        .book-danger {
+            margin: 16px 0;
+            padding: 14px 16px;
+            border-left: 4px solid #4070f4;
+            border-radius: 6px;
+            background: #f3f6ff;
+            line-height: 1.6;
+        }
+
+        .book-warning {
+            border-color: #b42318;
+            background: #fff4f2;
+        }
+
+        .book-danger {
+            border-color: #b42318;
+            background: #fff4f2;
+        }
+
+        .book-toc {
+            margin-bottom: 20px;
+        }
+
+        .book-toc h2,
+        .book-section h2 {
+            margin: 0 0 14px;
+        }
+
+        .book-toc ol {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 8px 24px;
+            margin: 0;
+            padding-left: 22px;
+        }
+
+        .book-section {
+            margin-bottom: 18px;
+            scroll-margin-top: 20px;
+        }
+
+        .book-section h2 {
+            padding-bottom: 10px;
+            border-bottom: 1px solid #e5e5e5;
+        }
+
+        .book-section h3 {
+            margin: 22px 0 8px;
+            font-size: 19px;
+        }
+
+        .book-section p {
+            margin: 10px 0;
+        }
+
+        .book-section ul,
+        .book-section ol {
+            padding-left: 24px;
+        }
+
+        .book-section li + li {
+            margin-top: 5px;
+        }
+
+        .book-page a {
+            color: #1d4ed8;
+            text-underline-offset: 3px;
+        }
+
+        .book-page a:hover {
+            color: #163ba3;
+        }
+
+        .book-page code,
+        .book-page pre {
+            font-family: Consolas, "Courier New", monospace;
+        }
+
+        .book-page code {
+            padding: 2px 5px;
+            border-radius: 4px;
+            background: #f1f1f1;
+            overflow-wrap: anywhere;
+        }
+
+        .book-page pre {
+            overflow-x: auto;
+            margin: 12px 0;
+            padding: 16px;
+            border-radius: 9px;
+            background: #171923;
+            color: #f2f2f2;
+            line-height: 1.55;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .book-page pre code {
+            padding: 0;
+            background: transparent;
+            color: inherit;
+        }
+
+        .placeholder {
+            color: #ffd166;
+            font-weight: 700;
+        }
+
+        .book-table-wrap {
+            overflow-x: auto;
+            margin: 14px 0;
+        }
+
+        .book-page table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .book-page th,
+        .book-page td {
+            padding: 10px 12px;
+            border: 1px solid #dedede;
+            text-align: left;
+            vertical-align: top;
+            line-height: 1.5;
+        }
+
+        .book-page th {
+            background: #f5f5f5;
+        }
+
+        .book-tree {
+            font-size: 14px;
+        }
+
+        .book-back {
+            display: inline-block;
+            margin-bottom: 16px;
+        }
+
+        @media (max-width: 600px) {
+            .book-page {
+                width: min(100% - 24px, 1040px);
+                margin-top: 24px;
+            }
+
+            .book-hero,
+            .book-section,
+            .book-toc {
+                padding: 18px;
+            }
+
+            .book-tree {
+                font-size: 12px;
+            }
+        }
+
+        @media print {
+            .book-page {
+                width: 100%;
+                margin: 0;
+            }
+
+            .book-hero,
+            .book-section,
+            .book-toc {
+                box-shadow: none;
+                break-inside: avoid;
+            }
+
+            .book-page a {
+                color: #111;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="book-page">
+        <a class="book-back" href="/admin/">Voltar ao painel admin</a>
+
+        <header class="book-hero">
+            <h1>Guia para recriar o Admin e a gestão de Items</h1>
+            <p class="book-lead">
+                Tutorial de referência para montar noutro site teu uma estrutura parecida com a do Vazerk:
+                autenticação Firebase, painel admin, criação e edição de items, armazenamento de dados em Cloudflare D1
+                e imagens versionadas no GitHub.
+            </p>
+            <div class="book-warning">
+                <strong>Antes de copiar:</strong> este projeto tem valores específicos do Vazerk.
+                Tudo o que aparecer como <code>__PLACEHOLDER__</code> tem de ser substituído pelo valor do novo site.
+                Nunca copies tokens, IDs de projeto, URLs, domínios ou IDs de base de dados do Vazerk para outro site.
+            </div>
+        </header>
+
+        <nav class="book-toc" aria-labelledby="book-toc-title">
+            <h2 id="book-toc-title">Índice</h2>
+            <ol>
+                <li><a href="#arquitetura">Como o sistema funciona</a></li>
+                <li><a href="#estrutura">Estrutura de pastas e ficheiros</a></li>
+                <li><a href="#github-pages">GitHub, Pages e domínio no Cloudflare</a></li>
+                <li><a href="#firebase">Criar e configurar o Firebase</a></li>
+                <li><a href="#cloudflare">Worker, D1 e migrations</a></li>
+                <li><a href="#uids">Acesso por UID de administrador</a></li>
+                <li><a href="#frontend">Montar as páginas admin</a></li>
+                <li><a href="#create-edit">Criar e editar items</a></li>
+                <li><a href="#images">Como funcionam as imagens em /p</a></li>
+                <li><a href="#tokens">Tokens, segredos e segurança</a></li>
+                <li><a href="#checklist">Testes e publicação</a></li>
+                <li><a href="#terminal">Comandos e pedidos ao Copilot</a></li>
+                <li><a href="#placeholders">Lista de valores para substituir</a></li>
+            </ol>
+        </nav>
+
+        <section class="book-section" id="arquitetura">
+            <h2>1. Como o sistema funciona</h2>
+            <p>O painel é uma aplicação estática; a autorização e as alterações aos dados acontecem no servidor, não no HTML.</p>
+            <pre><code>Navegador
+  ├─ Firebase Auth: inicia sessão e fornece um ID token
+  ├─ /admin/items/: formulários para listar, criar e editar
+  └─ items-api.js: envia pedidos ao Cloudflare Worker
+         ├─ valida o token Firebase e o UID do admin
+         ├─ lê e grava products em Cloudflare D1
+         └─ usa o GitHub API para gravar/remover imagens em /p/</code></pre>
+            <p>
+                O endpoint <code>GET /products</code> devolve os items públicos do D1. Os pedidos de escrita usam
+                <code>Authorization: Bearer ID_TOKEN</code> e passam por <code>authorizeAdmin()</code> no
+                <a href="worker.js">worker.js</a>.
+            </p>
+            <div class="book-danger">
+                <strong>Limite importante do sistema atual:</strong> os ficheiros HTML em <code>/admin/</code> são
+                estáticos e podem ser abertos por URL. O link Admin fica escondido para utilizadores não autorizados,
+                mas isso não protege a página. O que está protegido é a API de escrita no Worker. Se quiseres impedir
+                até a visualização das páginas, acrescenta Cloudflare Access ou uma camada server-side; não confies
+                apenas em esconder links ou elementos com JavaScript.
+            </div>
+            <p>
+                O painel principal também tem cartões para Payments, Orders, Users e outras áreas. No estado atual,
+                o fluxo completo explicado aqui é o de Items; não assumas que os outros cartões já têm a mesma gestão implementada.
+            </p>
+        </section>
+
+        <section class="book-section" id="estrutura">
+            <h2>2. Estrutura de pastas e ficheiros</h2>
+            <p>Uma organização semelhante à deste repositório fica assim:</p>
+            <pre class="book-tree"><code>site/
+├── index.html
+├── item.html
+├── item-page.js
+├── items.json                 # catálogo antigo/alternativo, se ainda for usado
+├── firebase-config.js         # configuração pública do Firebase Web
+├── navbar.js                  # login, logout e estado do link Admin
+├── shared-modals.js           # modal de conta; contém .account-admin
+├── worker.js                  # API Cloudflare Worker
+├── wrangler.toml              # configuração local do Worker e binding D1
+├── firestore.rules            # regras Firestore, se a loja usar Firestore
+├── book.html                  # este tutorial de referência
+├── migrations/
+│   ├── 0001_create_products.sql
+│   ├── 0002_create_product_image_sequence.sql
+│   └── 0003_create_product_id_sequence.sql
+├── admin/
+│   ├── index.html             # entrada do painel
+│   └── items/
+│       ├── index.html         # lista e formulário de criação
+│       ├── items.js           # carrega lista e abre edição
+│       ├── items-api.js       # cliente HTTP para o Worker
+│       ├── edit.html          # formulário de edição
+│       └── edit.js            # lógica de edição, remoção e imagens
+└── p/
+    └── __ITEM_ID__/
+        ├── 01.jpg
+        └── 02.webp</code></pre>
+            <div class="book-table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>Ficheiro</th><th>Responsabilidade</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><a href="admin/index.html">admin/index.html</a></td><td>Página inicial do painel e ligações para ferramentas.</td></tr>
+                        <tr><td><a href="admin/items/index.html">admin/items/index.html</a></td><td>Lista de items e formulário de criação.</td></tr>
+                        <tr><td><a href="admin/items/items.js">admin/items/items.js</a></td><td>Renderiza a lista e encaminha para a edição do item selecionado.</td></tr>
+                        <tr><td><a href="admin/items/edit.html">admin/items/edit.html</a></td><td>Estrutura e estilos do formulário de edição.</td></tr>
+                        <tr><td><a href="admin/items/edit.js">admin/items/edit.js</a></td><td>Carrega, valida, guarda, remove e apaga items.</td></tr>
+                        <tr><td><a href="admin/items/items-api.js">admin/items/items-api.js</a></td><td>Adiciona o token Firebase e chama as rotas do Worker.</td></tr>
+                        <tr><td><a href="worker.js">worker.js</a></td><td>Autorização, regras de validação, D1 e operações do GitHub API.</td></tr>
+                        <tr><td><a href="wrangler.toml">wrangler.toml</a></td><td>Nome do Worker, variáveis públicas e ligação à base D1.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p>
+                Mantém o cliente do navegador (<code>items-api.js</code>) separado do Worker. O navegador nunca deve
+                receber um token privado de GitHub, uma chave de Admin SDK Firebase ou uma credencial da Cloudflare.
+            </p>
+        </section>
+
+        <section class="book-section" id="github-pages">
+            <h2>3. GitHub, Pages e domínio no Cloudflare</h2>
+            <ol>
+                <li>Cria um repositório GitHub para o novo site e envia os ficheiros estáticos para a raiz do repositório.</li>
+                <li>Em <strong>Settings → Pages</strong>, configura a publicação a partir de <code>main</code> e da pasta <code>/ (root)</code>, se essa for a estrutura escolhida.</li>
+                <li>Adiciona o domínio em Pages e ativa <strong>Enforce HTTPS</strong> quando o certificado estiver pronto.</li>
+                <li>Se o DNS for gerido no Cloudflare, cria os registos que o GitHub Pages recomenda para o domínio. Para um domínio raiz, o GitHub normalmente indica registos A para os seus endereços Pages; para <code>www</code>, um CNAME para <code>__OWNER__.github.io</code>.</li>
+                <li>Cria na raiz do repositório um ficheiro <code>CNAME</code> com apenas o domínio configurado, por exemplo <code>loja.exemplo</code>. Não incluas <code>https://</code> nem caminhos.</li>
+                <li>Enquanto validas GitHub Pages e HTTPS, deixa os registos DNS como <strong>DNS only</strong> (nuvem cinzenta) no Cloudflare. Segue os valores e instruções atuais mostrados pelo GitHub para o teu domínio.</li>
+            </ol>
+            <p>Para um domínio raiz, os endereços A normalmente usados pelo GitHub Pages são:</p>
+            <pre><code>@  A  185.199.108.153
+@  A  185.199.109.153
+@  A  185.199.110.153
+@  A  185.199.111.153
+www  CNAME  <span class="placeholder">__OWNER__</span>.github.io</code></pre>
+            <p>Confirma sempre em Settings → Pages os valores atuais e remove registos A/AAAA antigos ou duplicados que apontem para outro alojamento.</p>
+            <p>
+                Neste projeto, o <a href="CNAME">CNAME</a> identifica o domínio publicado. Um push para a branch configurada
+                aciona a publicação do site. A imagem carregada pelo Worker também cria um commit no repositório, pelo que
+                pode iniciar uma nova publicação Pages.
+            </p>
+            <h3>Cloudflare Worker</h3>
+            <p>
+                O Worker atual é chamado diretamente pelo endereço <code>workers.dev</code>; não precisa de uma rota DNS
+                própria para funcionar. Se preferires um endereço como <code>api.loja.exemplo</code>, configura um Custom
+                Domain/route no Cloudflare e troca o endpoint no cliente, no código da loja e na lista de origens/CORS.
+            </p>
+        </section>
+
+        <section class="book-section" id="firebase">
+            <h2>4. Criar e configurar o Firebase</h2>
+            <ol>
+                <li>Cria um projeto Firebase para o novo site. Decide se queres separar os utilizadores deste site ou reutilizar deliberadamente um projeto existente.</li>
+                <li>Em <strong>Authentication → Sign-in method</strong>, ativa o fornecedor usado pelo login. Este site usa Google Sign-In.</li>
+                <li>Em <strong>Authentication → Settings → Authorized domains</strong>, adiciona o domínio publicado e o domínio de teste local.</li>
+                <li>Regista uma aplicação Web Firebase e coloca a configuração pública em <code>/firebase-config.js</code>.</li>
+                <li>Carrega Firebase App e Firebase Auth antes de <code>navbar.js</code> e antes de tentar operações que peçam um ID token.</li>
+            </ol>
+            <p>Forma do ficheiro público de configuração (substitui todos os valores):</p>
+            <pre><code>window.FirebaseConfig = {
+  apiKey: "<span class="placeholder">__FIREBASE_WEB_API_KEY__</span>",
+  authDomain: "<span class="placeholder">__FIREBASE_PROJECT_ID__</span>.firebaseapp.com",
+  projectId: "<span class="placeholder">__FIREBASE_PROJECT_ID__</span>",
+  storageBucket: "<span class="placeholder">__FIREBASE_STORAGE_BUCKET__</span>",
+  messagingSenderId: "<span class="placeholder">__FIREBASE_SENDER_ID__</span>",
+  appId: "<span class="placeholder">__FIREBASE_WEB_APP_ID__</span>"
+};</code></pre>
+            <div class="book-tip">
+                <strong>Esta configuração Web é pública por natureza.</strong> Não coloques aqui uma chave privada.
+                Restringe a API key por referer/domínio e APIs no Google Cloud. A segurança administrativa não depende
+                de esconder a <code>apiKey</code>; depende da validação do ID token e do UID no Worker.
+            </div>
+            <p>
+                Se o site também usa Firestore, aplica regras próprias em <a href="firestore.rules">firestore.rules</a>.
+                Essas regras não substituem a autorização do Worker nem controlam os dados guardados em D1.
+            </p>
+        </section>
+
+        <section class="book-section" id="cloudflare">
+            <h2>5. Cloudflare Worker, D1 e migrations</h2>
+            <h3>5.1 Criar a D1 e ligar o binding</h3>
+            <p>
+                A aplicação referencia a base através de <code>env.x2scale_orders</code>. Se mudares o nome do binding
+                no TOML, altera também todas as referências <code>env.x2scale_orders</code> no Worker.
+            </p>
+            <pre><code>npx wrangler login
+npx wrangler d1 create <span class="placeholder">__D1_DATABASE_NAME__</span></code></pre>
+            <p>
+                O comando devolve um <code>database_id</code>. Copia-o para o <a href="wrangler.toml">wrangler.toml</a>:
+            </p>
+            <pre><code>name = "<span class="placeholder">__WORKER_NAME__</span>"
+main = "worker.js"
+compatibility_date = "<span class="placeholder">__DATA_COMPATIVEL_COM_WRANGLER__</span>"
+
+[vars]
+FIREBASE_PROJECT_ID = "<span class="placeholder">__FIREBASE_PROJECT_ID__</span>"
+
+[[d1_databases]]
+binding = "x2scale_orders"
+database_name = "<span class="placeholder">__D1_DATABASE_NAME__</span>"
+database_id = "<span class="placeholder">__D1_DATABASE_ID__</span>"</code></pre>
+            <p>
+                <code>FIREBASE_PROJECT_ID</code> não é um segredo. A D1 contém os produtos e sequências; neste Worker
+                o mesmo binding também é usado pela parte de encomendas.
+            </p>
+
+            <h3>5.2 Preparar as migrations</h3>
+            <p>
+                Para um Worker apenas de catálogo/admin, a base precisa pelo menos das tabelas <code>products</code>,
+                <code>product_image_sequence</code>, <code>product_id_sequence</code> e
+                <code>product_id_reservations</code>. Podes começar pela estrutura do migration
+                <a href="migrations/0002_create_products.sql">0002_create_products.sql</a>:
+            </p>
+            <pre><code>CREATE TABLE IF NOT EXISTS products (
+    site_origin TEXT NOT NULL,
+    product_id TEXT NOT NULL,
+    product_json TEXT NOT NULL CHECK (json_valid(product_json)),
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (site_origin, product_id)
+);</code></pre>
+            <ul>
+                <li>Cria uma migration própria para a tabela <code>product_image_sequence</code>, baseada em <a href="migrations/0003_create_product_image_sequence.sql">0003_create_product_image_sequence.sql</a>.</li>
+                <li>Cria a migration de <code>product_id_sequence</code> e <code>product_id_reservations</code>, baseada em <a href="migrations/0004_create_product_id_sequence.sql">0004_create_product_id_sequence.sql</a>.</li>
+                <li>Se for uma D1 vazia só para items, numera as tuas migrations em sequência e confirma que a criação de <code>products</code> vem antes da migration que calcula o máximo de IDs.</li>
+                <li>Se reutilizares todo o Worker do Vazerk, inclui também a tabela <code>orders</code> da migration <a href="migrations/0001_create_orders.sql">0001_create_orders.sql</a>.</li>
+            </ul>
+            <div class="book-warning">
+                A migration <code>0002_create_products.sql</code> deste repositório inclui INSERTs com items do Vazerk.
+                Não copies esses dados de exemplo para uma loja nova. Copia apenas o esquema ou escreve uma migration
+                limpa para o catálogo novo.
+            </div>
+            <p>Aplica as migrations à base remota e verifica o resultado:</p>
+            <pre><code>npx wrangler d1 migrations apply <span class="placeholder">__D1_DATABASE_NAME__</span> --remote
+npx wrangler d1 migrations list <span class="placeholder">__D1_DATABASE_NAME__</span> --remote</code></pre>
+
+            <h3>5.3 Adaptar o Worker ao novo site</h3>
+            <p>Antes de o publicar, procura e substitui os identificadores específicos do site:</p>
+            <ul>
+                <li><code>getSiteConfig()</code>: adiciona a origem exata, por exemplo <code>https://loja.exemplo</code>, o <code>siteOrigin</code> correspondente e o Firebase Project ID correto.</li>
+                <li>Se mantiveres vários sites no mesmo Worker, cria uma variável de projeto Firebase separada por site e associa-a à origem certa. Este Worker já usa <code>FIREBASE_PROJECT_ID_2</code> para uma segunda origem.</li>
+                <li><code>GITHUB_REPOSITORY</code> e <code>GITHUB_BRANCH</code>: aponta para o repositório e branch que vão guardar as imagens.</li>
+                <li><code>items-api.js</code>: troca a constante <code>endpoint</code> pelo URL do Worker novo.</li>
+                <li><code>item-page.js</code> ou o carregador de catálogo da tua loja: aponta o catálogo público para <code>GET /products</code>, se os items forem lidos do D1.</li>
+                <li>As regras de origem local aceitam atualmente <code>http://localhost:5501</code>. Se usares outra porta ou domínio local, adapta a allowlist/CORS e testa com essa origem exata.</li>
+                <li>O Worker deste repo bloqueia upload e eliminação de imagens para origens diferentes de <code>https://vazerk.com</code>. Remove/adapta essa condição para a nova loja, sem retirar a autenticação de admin.</li>
+                <li>O contador de nomes de imagem atual usa apenas o ID do produto como chave. Se partilhares a mesma D1 e o mesmo repositório GitHub entre sites com IDs repetidos, inclui também a origem/repositório na chave do contador ou usa uma D1 separada.</li>
+            </ul>
+            <div class="book-danger">
+                O Worker atual é multi-site em algumas funções, mas o upload e a eliminação de imagens têm verificações
+                específicas para Vazerk, o repositório GitHub é uma constante global e o contador de imagens não tem
+                isolamento por origem. Não o publiques para outra loja sem adaptar estes pontos. A opção mais simples
+                de isolar é criar um Worker, uma D1 e um token GitHub próprios para o novo site.
+            </div>
+            <p>Depois de configurar o binding e os segredos:</p>
+            <pre><code>npx wrangler deploy
+npx wrangler tail <span class="placeholder">__WORKER_NAME__</span></code></pre>
+        </section>
+
+        <section class="book-section" id="uids">
+            <h2>6. Acesso por UID de administrador</h2>
+            <ol>
+                <li>Inicia sessão uma vez no novo site com cada conta que deve administrar a loja.</li>
+                <li>Na Firebase Console, abre <strong>Authentication → Users</strong> e copia o campo <strong>UID</strong> de cada conta. Não uses o email como UID.</li>
+                <li>Guarda os UIDs na secret <code>ADMIN_UIDS</code> do Worker, separados por vírgulas. Não os coloques num ficheiro JavaScript público.</li>
+                <li>O Worker verifica a assinatura, validade, emissor e projeto do Firebase ID token; depois compara o <code>sub</code> (UID) com a lista permitida.</li>
+            </ol>
+            <pre><code>npx wrangler secret put ADMIN_UIDS
+# Quando o Wrangler pedir o valor, introduz:
+<span class="placeholder">__UID_ADMIN_1__,__UID_ADMIN_2__</span></code></pre>
+            <p>
+                No Cloudflare Dashboard também podes criar <code>ADMIN_UIDS</code> como secret nas definições do Worker.
+                A lista pode conter um ou vários UIDs; o código atual aceita vírgulas ou espaços.
+            </p>
+            <p>O caminho no Dashboard é normalmente <strong>Workers &amp; Pages → Worker → Settings → Variables and Secrets</strong>. Define <code>FIREBASE_PROJECT_ID</code> como variável normal e <code>ADMIN_UIDS</code>/<code>GITHUB_TOKEN</code> como secrets.</p>
+            <p>
+                <a href="shared-modals.js">shared-modals.js</a> inclui o item de menu
+                <code>.account-admin</code>, inicialmente escondido. <a href="navbar.js">navbar.js</a> pede
+                <code>/admin/status</code> com o token e só mostra o link quando o Worker responde que é admin.
+                Cada rota de escrita volta a verificar a autorização no servidor; a verificação do menu não é a proteção.
+            </p>
+            <p>O item de menu tem esta forma e fica junto às outras opções de conta em <code>shared-modals.js</code>:</p>
+            <pre><code>&lt;li class="account-admin" style="display:none"&gt;
+  &lt;a href="/admin/"&gt;Admin&lt;/a&gt;
+&lt;/li&gt;</code></pre>
+            <p>
+                Uma conta do Firebase de outro projeto tem outro UID, mesmo que use o mesmo email. Se criares um Firebase
+                novo, volta a iniciar sessão e regista os novos UIDs no Worker novo.
+            </p>
+        </section>
+
+        <section class="book-section" id="frontend">
+            <h2>7. Montar as páginas admin</h2>
+            <h3>7.1 Entrada do painel</h3>
+            <p>
+                Cria <code>/admin/index.html</code> com uma página de entrada e uma ligação para
+                <code>/admin/items/</code>. Para o link de conta aparecer no menu, usa a classe
+                <code>account-admin</code> no elemento que o <code>shared-modals.js</code> injeta.
+            </p>
+            <h3>7.2 Lista e criação</h3>
+            <p>
+                Em <code>/admin/items/index.html</code>, coloca as vistas de lista e criação, os campos do produto,
+                as opções e a lista dinâmica de imagens. O script inline controla os formulários; no fim da página
+                carrega Firebase, <code>items-api.js</code>, <code>items.js</code> e <code>navbar.js</code>.
+            </p>
+            <p>
+                <code>items.js</code> pede os items ao Worker e cria cada linha da lista. Ao selecionar uma linha,
+                navega para <code>/admin/items/edit.html?item=__ITEM_ID__</code>.
+            </p>
+            <h3>7.3 Cliente da API</h3>
+            <p>
+                <a href="admin/items/items-api.js">items-api.js</a> procura o utilizador em
+                <code>VazerkFirebaseAuth.currentUser</code>, pede <code>user.getIdToken()</code> e inclui o token no
+                header <code>Authorization: Bearer ...</code>. Centraliza aqui o URL base e os métodos HTTP. Nunca
+                coloques o GitHub token neste ficheiro.
+            </p>
+            <h3>7.4 Edição</h3>
+            <p>
+                <code>edit.html</code> contém o formulário e os templates de linhas. <code>edit.js</code> lê o ID
+                da query string, carrega o catálogo, preenche o formulário e chama a API para guardar, substituir
+                imagens ou apagar. Ao criar mensagens de erro, escreve em elementos visíveis com <code>textContent</code>;
+                não uses apenas <code>console.log</code>.
+            </p>
+            <p>
+                Atualiza a versão na query do script, por exemplo <code>edit.js?v=1</code>, quando precisares de
+                invalidar cache depois de uma alteração. Incrementa para <code>v=2</code>, <code>v=3</code>, etc.
+            </p>
+        </section>
+
+        <section class="book-section" id="create-edit">
+            <h2>8. Criar e editar items</h2>
+            <h3>Campos e formato guardado</h3>
+            <p>O Worker guarda cada item como JSON em <code>products.product_json</code>. O formato suporta:</p>
+            <pre><code>{
+  "id": "<span class="placeholder">__ITEM_ID__</span>",
+  "url": "item.html?item=<span class="placeholder">__ITEM_ID__</span>",
+  "name": "<span class="placeholder">__NOME__</span>",
+  "price": "19,90€",
+  "category": "<span class="placeholder">__CATEGORIA__</span>",
+  "description": "<span class="placeholder">__DESCRICAO__</span>",
+  "image": "p/<span class="placeholder">__ITEM_ID__</span>/01.jpg",
+  "image2": "p/<span class="placeholder">__ITEM_ID__</span>/02.webp",
+  "select": {
+    "label": "Tamanho",
+    "options": [
+      { "id": "1", "name": "S" },
+      { "id": "2", "name": "M" }
+    ]
+  }
+}</code></pre>
+            <p>
+                <code>category</code> e <code>select</code> são opcionais. As chaves de imagem vão de
+                <code>image</code> a <code>image4</code>, com no máximo quatro imagens ativas por item. Adapta
+                <code>normalizeProduct()</code> no Worker se quiseres outros campos ou regras de validação.
+            </p>
+            <h3>Como o ID sequencial não volta atrás</h3>
+            <ol>
+                <li>Quando carregas Create, o frontend pede <code>POST /admin/product-ids</code>.</li>
+                <li>O Worker atualiza atomicamente <code>product_id_sequence</code> para esse domínio e grava uma reserva em <code>product_id_reservations</code>.</li>
+                <li>O número inicial é calculado a partir do maior ID numérico já registado; a sequência depois só aumenta.</li>
+                <li>Ao guardar, o Worker exige essa reserva e grava o item em D1. Ao apagar um item, a linha do produto é eliminada, mas a sequência não é reduzida.</li>
+            </ol>
+            <div class="book-tip">
+                Assim, se o item 24 for apagado, o ID 24 não volta a ser atribuído; o próximo será superior ao maior
+                número já reservado ou criado. Se uma criação falhar depois de reservar, pode ficar um salto na
+                sequência. Isso é intencional: IDs não são reciclados.
+            </div>
+            <h3>Editar e apagar</h3>
+            <ul>
+                <li>Ao abrir <code>edit.html?item=ID</code>, o script carrega o produto e as opções atuais.</li>
+                <li>O botão Save valida os dados e guarda-os no D1. A API atualiza <code>product_json</code> para a chave <code>site_origin + product_id</code>.</li>
+                <li>O botão Remove numa linha de imagem marca-a para limpeza; o ficheiro só é removido do GitHub ao guardar as alterações.</li>
+                <li>Delete item abre uma confirmação visual própria com fundo desfocado, botões Delete/Cancel, fecho com Escape e clique fora. O Worker tenta apagar a pasta de imagens no GitHub e, depois, remove o item de D1.</li>
+                <li>A vista Recycle Bin existente é apenas um placeholder; não é um sistema de arquivo/restauro. A eliminação é permanente.</li>
+            </ul>
+        </section>
+
+        <section class="book-section" id="images">
+            <h2>9. Como funcionam as imagens em /p</h2>
+            <p>As imagens são ficheiros normais do repositório GitHub, por item:</p>
+            <pre><code>p/
+└── <span class="placeholder">__ITEM_ID__</span>/
+    ├── 01.jpg
+    ├── 02.png
+    └── 03.webp</code></pre>
+            <ul>
+                <li>O navegador envia o ficheiro em multipart para <code>POST /admin/product-images</code>.</li>
+                <li>O Worker verifica UID, tamanho máximo de 10 MB, formato MIME e assinatura real do ficheiro; os formatos aceites são JPEG, PNG, WebP e GIF.</li>
+                <li>O Worker grava o ficheiro no GitHub através da Contents API, no repositório e branch configurados no código.</li>
+                <li>A resposta contém um caminho relativo, por exemplo <code>p/24/01.jpg</code>. Esse caminho é guardado no JSON do item no D1.</li>
+                <li>A interface permite até quatro imagens ativas por produto, com preview local antes de guardar.</li>
+                <li>O seletor não aceita URL: escolhe-se um ficheiro local. A preview fica à esquerda e, em ecrãs pequenos, o nome do ficheiro e o rótulo extra ficam escondidos; o botão do seletor mantém estilo próprio.</li>
+            </ul>
+            <h3>Substituir, acrescentar e remover</h3>
+            <ul>
+                <li>Substituir uma imagem existente mantém a posição lógica. O Worker cria/atualiza o nome da posição e devolve caminhos antigos candidatos à limpeza.</li>
+                <li>O produto é guardado primeiro no D1. Só depois o Worker confirma quais caminhos antigos já não são referenciados e os remove do GitHub.</li>
+                <li>Ao acrescentar uma imagem, <code>product_image_sequence</code> reserva um número por produto para evitar colisões de nomes e uploads concorrentes.</li>
+                <li>A sequência de nomes não deve ser confundida com a quantidade de imagens ativas. Depois de remover e acrescentar várias vezes, pode haver números saltados ou superiores a <code>04</code>, mesmo mantendo no máximo quatro imagens ativas.</li>
+                <li>Apagar o item inteiro apaga os ficheiros da pasta <code>p/ID/</code>. Se o GitHub recusar a operação, o Worker devolve erro em vez de fingir que a eliminação foi concluída.</li>
+            </ul>
+            <p>
+                Não apagues a tabela <code>product_image_sequence</code> para “limpar números”: ela existe para controlar
+                colisões e manter a sequência. Também não apagues ficheiros manualmente sem verificar se algum produto
+                ainda os referencia.
+            </p>
+        </section>
+
+        <section class="book-section" id="tokens">
+            <h2>10. Tokens, segredos e segurança</h2>
+            <div class="book-table-wrap">
+                <table>
+                    <thead><tr><th>Valor</th><th>Onde fica</th><th>Regra</th></tr></thead>
+                    <tbody>
+                        <tr><td><code>FIREBASE_PROJECT_ID</code></td><td>Worker var em <code>wrangler.toml</code> ou Dashboard</td><td>Identifica o projeto esperado no token; não é uma credencial privada.</td></tr>
+                        <tr><td><code>ADMIN_UIDS</code></td><td>Secret do Cloudflare Worker</td><td>Lista de UIDs autorizados; nunca a publiques no frontend.</td></tr>
+                        <tr><td><code>GITHUB_TOKEN</code></td><td>Secret do Cloudflare Worker</td><td>Fine-grained PAT só para o repositório de imagens, com Contents read/write.</td></tr>
+                        <tr><td>Firebase Web config</td><td><code>firebase-config.js</code></td><td>Pública; restringe a API key por domínio/APIs. Não é um segredo de admin.</td></tr>
+                        <tr><td>Firebase ID token</td><td>Gerado em runtime no navegador</td><td>Enviado por HTTPS no header Authorization; não o guardes nem o publiques.</td></tr>
+                        <tr><td>Cloudflare API token</td><td>Não é necessário no código do site</td><td>Usa <code>npx wrangler login</code> para desenvolvimento manual; em CI, guarda-o como secret do CI.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <h3>Criar o token GitHub para imagens</h3>
+            <ol>
+                <li>Em GitHub → Settings → Developer settings, cria um <strong>Fine-grained personal access token</strong>.</li>
+                <li>Limita o acesso a apenas o repositório do site.</li>
+                <li>Concede apenas <strong>Contents: Read and write</strong> (e as permissões base obrigatórias que o GitHub selecionar).</li>
+                <li>Escolhe uma validade curta/prática e define um lembrete para o renovar.</li>
+                <li>Guarda-o como secret <code>GITHUB_TOKEN</code> no Worker, nunca em HTML, JS, GitHub Pages ou <code>wrangler.toml</code>.</li>
+            </ol>
+            <pre><code>npx wrangler secret put GITHUB_TOKEN</code></pre>
+            <p>
+                Este token é usado pelo servidor para criar, substituir e apagar ficheiros via GitHub API. Um token
+                clássico com acesso amplo ao utilizador não é necessário. Se a branch tiver regras que bloqueiam commits
+                diretos pela API, adapta o fluxo de publicação antes de usar uploads.
+            </p>
+            <div class="book-danger">
+                Não coloques tokens em comandos que ficam no histórico do terminal, screenshots, issues públicas ou pedidos
+                ao Copilot. Para os introduzir, usa o prompt interativo do <code>wrangler secret put</code> ou o campo
+                Secret do Cloudflare Dashboard. Se um segredo for exposto, revoga-o e cria outro.
+            </div>
+        </section>
+
+        <section class="book-section" id="checklist">
+            <h2>11. Testes e publicação</h2>
+            <ol>
+                <li>Confirma em <strong>Firebase Authentication</strong> que o fornecedor de login está ativo e que os domínios corretos estão autorizados.</li>
+                <li>Confirma que <code>ADMIN_UIDS</code> está no Worker e contém UIDs do projeto indicado por <code>FIREBASE_PROJECT_ID</code>.</li>
+                <li>Confirma em <code>wrangler.toml</code> que o binding é exatamente o nome usado pelo código e aponta para a D1 correta.</li>
+                <li>Confirma que as migrations aparecem aplicadas na D1 remota.</li>
+                <li>Confirma que <code>GITHUB_TOKEN</code> é secret do Worker, tem acesso ao repo certo e que <code>GITHUB_REPOSITORY</code>/<code>GITHUB_BRANCH</code> coincidem.</li>
+                <li>Confirma a origem publicada em <code>getSiteConfig()</code>, CORS e no código que escolhe o endpoint do catálogo.</li>
+                <li>Testa com uma conta admin: criar item, abrir edição, alterar texto, adicionar/substituir/remover imagem e apagar um item de teste.</li>
+                <li>Testa com uma conta autenticada que <em>não</em> está em <code>ADMIN_UIDS</code>: os pedidos protegidos devem falhar com 403.</li>
+                <li>Testa sem sessão: as páginas HTML podem abrir, mas as operações de escrita devem falhar com 401.</li>
+                <li>Verifica o catálogo público e a página de detalhes depois de guardar. Se o storefront ainda ler apenas <code>items.json</code>, adapta-o para consultar <code>GET /products</code>.</li>
+            </ol>
+            <p>Para testar o frontend localmente, usa a origem prevista pela allowlist do Worker. Neste código, a origem local autorizada é <code>http://localhost:5501</code>; usar outra porta ou <code>127.0.0.1</code> não é necessariamente equivalente.</p>
+            <p>
+                Publica o site estático com commit/push para a branch configurada no GitHub Pages. Publica o Worker com
+                <code>npx wrangler deploy</code>. São dois deployments diferentes: publicar HTML não atualiza o Worker,
+                e publicar o Worker não atualiza as páginas.
+            </p>
+        </section>
+
+        <section class="book-section" id="terminal">
+            <h2>12. Comandos e pedidos ao Copilot</h2>
+            <h3>Comandos de terminal (PowerShell)</h3>
+            <pre><code># Clonar o repositório do novo site
+git clone https://github.com/<span class="placeholder">__OWNER__</span>/<span class="placeholder">__REPO__</span>.git
+Set-Location <span class="placeholder">__REPO__</span>
+
+# Criar uma branch para implementar o painel
+git switch -c feat/admin-items
+
+# Verificar alterações antes de publicar
+git status
+git diff --check
+git diff
+
+# Criar a D1, aplicar migrations e publicar o Worker
+npx wrangler login
+npx wrangler d1 create <span class="placeholder">__D1_DATABASE_NAME__</span>
+npx wrangler d1 migrations apply <span class="placeholder">__D1_DATABASE_NAME__</span> --remote
+npx wrangler deploy
+npx wrangler secret put ADMIN_UIDS
+npx wrangler secret put GITHUB_TOKEN
+# Publica novamente se alteraste o código depois do primeiro deploy
+npx wrangler deploy
+npx wrangler secret list</code></pre>
+
+# Depois de rever as alterações do site
+git add admin firebase-config.js navbar.js shared-modals.js worker.js wrangler.toml migrations
+git commit -m "Add admin item management"
+git push -u origin feat/admin-items</code></pre>
+            <p>
+                O comando <code>git add</code> acima é um exemplo; adapta a lista e nunca adiciones ficheiros de
+                credenciais locais. Faz deploy do Worker depois de confirmares o binding e os secrets.
+            </p>
+            <p>
+                Para fazer push do código, usa o Git Credential Manager ou <code>gh auth login</code>. Um token GitHub
+                para autenticar o teu terminal não precisa ser guardado no repositório. O PAT <code>GITHUB_TOKEN</code>
+                deste guia é usado pelo Worker para gerir imagens, não pelo GitHub Pages para publicar o site. Se no
+                futuro criares um workflow de GitHub Actions para publicar o Worker, guarda o Cloudflare API token e o
+                Account ID como GitHub Actions secrets; nunca os escrevas no YAML.
+            </p>
+            <h3>Pedido inicial para o Copilot</h3>
+            <pre><code>Quero recriar neste meu outro site a gestão de items do projeto Vazerk.
+Primeiro inspeciona a estrutura existente e não alteres ficheiros até identificar:
+- a origem/domínio do site;
+- como o catálogo atual é carregado;
+- a configuração do Firebase Auth;
+- o Worker, D1 e migrations existentes;
+- onde o site é publicado.
+
+Depois implementa um painel em /admin/items/ com lista, criação e edição,
+mantendo a estrutura do projeto. Usa Firebase Auth para obter ID tokens,
+mas valida no servidor os tokens e compara o UID com ADMIN_UIDS configurado
+como secret no Cloudflare Worker. Não confies em verificações só no browser.
+
+Guarda os produtos no D1 e as imagens no GitHub em p/ID/NN.ext. Reserva
+IDs de forma atómica e nunca reutilizes IDs apagados. Limita imagens conforme
+o projeto, valida o tipo/tamanho no servidor e apaga imagens antigas apenas
+depois de guardar as novas referências. Cria migrations e instruções de
+configuração sem copiar tokens, Firebase IDs, URLs, D1 IDs ou dados reais
+do projeto Vazerk. Usa placeholders explícitos para cada valor meu que falta.
+Faz alterações pequenas, valida JavaScript e revê git diff --check.</code></pre>
+            <h3>Pedido específico para adaptar o Worker</h3>
+            <pre><code>Adapta worker.js para a origem __SITE_ORIGIN__, Firebase project __FIREBASE_PROJECT_ID__,
+repositório GitHub __GITHUB_OWNER__/__GITHUB_REPOSITORY__ e branch __GITHUB_BRANCH__.
+Atualiza getSiteConfig, CORS, endpoint/API cliente, carregamento do catálogo e as
+verificações hoje específicas de Vazerk. Mantém authorizeAdmin em todas as rotas de
+escrita. Não coloques ADMIN_UIDS nem GITHUB_TOKEN em código; devem continuar secrets
+do Worker. Mostra todos os ficheiros e variáveis Cloudflare que precisam ser alterados.</code></pre>
+        </section>
+
+        <section class="book-section" id="placeholders">
+            <h2>13. Lista de valores que tens de substituir</h2>
+            <div class="book-table-wrap">
+                <table>
+                    <thead><tr><th>Placeholder</th><th>Onde obter</th><th>Onde usar</th></tr></thead>
+                    <tbody>
+                        <tr><td><code>__SITE_ORIGIN__</code></td><td>Domínio final com HTTPS e sem barra final.</td><td>Worker site config, CORS e eventualmente links/config do catálogo.</td></tr>
+                        <tr><td><code>__FIREBASE_PROJECT_ID__</code></td><td>Firebase Console → Project settings.</td><td>firebase-config.js e variável Worker; têm de corresponder.</td></tr>
+                        <tr><td><code>__ADMIN_UIDS__</code></td><td>Firebase Console → Authentication → Users → UID.</td><td>Secret Cloudflare Worker, nunca frontend.</td></tr>
+                        <tr><td><code>__GITHUB_OWNER__/__GITHUB_REPOSITORY__</code></td><td>URL do repositório de imagens.</td><td>Worker constant/config e PAT com acesso só a esse repo.</td></tr>
+                        <tr><td><code>__GITHUB_BRANCH__</code></td><td>Branch que recebe os commits das imagens.</td><td>Worker GitHub Contents API e branch protection.</td></tr>
+                        <tr><td><code>__WORKER_URL__</code></td><td>URL workers.dev ou domínio API configurado.</td><td>items-api.js e código público que carrega o catálogo.</td></tr>
+                        <tr><td><code>__D1_DATABASE_NAME__</code> e <code>__D1_DATABASE_ID__</code></td><td>Saída de <code>wrangler d1 create</code>.</td><td>wrangler.toml; nunca reutilizar o ID de outra loja sem intenção.</td></tr>
+                        <tr><td><code>__FIREBASE_WEB_API_KEY__</code> e dados Web</td><td>Firebase Console → Project settings → Your apps.</td><td>firebase-config.js; são dados públicos, mas devem ser restritos por domínio.</td></tr>
+                        <tr><td><code>GITHUB_TOKEN</code></td><td>GitHub Fine-grained PAT, Contents read/write no repo certo.</td><td>Secret Cloudflare Worker; nunca colar no código.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="book-warning">
+                Guarda separadamente os valores públicos (domínio, project ID, worker URL) e os secretos
+                (<code>ADMIN_UIDS</code>, <code>GITHUB_TOKEN</code>). Quando usares Copilot, pede-lhe para preparar
+                nomes de variáveis e placeholders; não lhe envies o conteúdo dos secrets.
+            </div>
+        </section>
+    </main>
+</body>
+</html>
