@@ -692,15 +692,33 @@ npx wrangler tail <span class="placeholder">__WORKER_NAME__</span></code></pre>
             </p>
             <p>O caminho no Dashboard é normalmente <strong>Workers &amp; Pages → Worker → Settings → Variables and Secrets</strong>. Define <code>FIREBASE_PROJECT_ID</code> como variável normal e <code>ADMIN_UIDS</code>/<code>GITHUB_TOKEN</code> como secrets.</p>
             <p>
-                <a href="shared-modals.js">shared-modals.js</a> inclui o item de menu
-                <code>.account-admin</code>, inicialmente escondido. <a href="navbar.js">navbar.js</a> pede
-                <code>/admin/status</code> com o token e só mostra o link quando o Worker responde que é admin.
-                Cada rota de escrita volta a verificar a autorização no servidor; a verificação do menu não é a proteção.
+                <strong>Queres uma opção Admin que só apareça para administradores?</strong> No exemplo deste site,
+                ela fica na janela de conta, ao lado de My Orders, Cart e Logout. Essa janela é criada por
+                <a href="shared-modals.js">shared-modals.js</a> — não está escrita diretamente numa página HTML.
             </p>
-            <p>O item de menu tem esta forma e fica junto às outras opções de conta em <code>shared-modals.js</code>:</p>
-            <pre><code>&lt;li class="account-admin" style="display:none"&gt;
-  &lt;a href="/admin/"&gt;Admin&lt;/a&gt;
-&lt;/li&gt;</code></pre>
+            <p>
+                Abre <code>shared-modals.js</code> e procura <code>id="account-modal"</code>. Dentro dessa janela,
+                procura <code>ul class="account-content"</code> e coloca o item Admin junto aos outros elementos
+                <code>&lt;li&gt;</code>:
+            </p>
+            <pre><code>&lt;div class="account-modal" id="account-modal"&gt;
+  ...
+  &lt;ul class="account-content"&gt;
+    &lt;li class="account-orders"&gt;...&lt;/li&gt;
+    &lt;li class="account-cart"&gt;...&lt;/li&gt;
+    &lt;li class="account-admin" style="display:none"&gt;
+      &lt;a href="/admin/"&gt;Admin&lt;/a&gt;
+    &lt;/li&gt;
+    &lt;li class="account-login"&gt;...&lt;/li&gt;
+  &lt;/ul&gt;
+&lt;/div&gt;</code></pre>
+            <p>
+                A classe <code>account-admin</code> faz com que
+                <a href="navbar.js">navbar.js</a> esconda a opção inicialmente e consulte a rota
+                <code>/admin/status</code> no Worker. Se o utilizador tiver um UID listado em
+                <code>ADMIN_UIDS</code>, o Worker confirma que é admin e o link aparece. Isto só controla a
+                visibilidade do link: cada rota de gestão tem de continuar a verificar a autorização no Worker.
+            </p>
             <p>
                 Uma conta do Firebase de outro projeto tem outro UID, mesmo que use o mesmo email. Se criares um Firebase
                 novo, volta a iniciar sessão e regista os novos UIDs no Worker novo.
@@ -709,6 +727,13 @@ npx wrangler tail <span class="placeholder">__WORKER_NAME__</span></code></pre>
 
         <section class="book-section" id="frontend">
             <h2>8. Montar as páginas admin</h2>
+            <p>
+                O painel é formado por ficheiros e pastas do site. A pasta das páginas de items é
+                <code>/admin/items/</code>; <code>feat/admin-items</code>, que aparece nos comandos Git da secção 13,
+                é apenas o nome de uma branch e não é uma pasta nem uma página. O comando
+                <code>git switch -c feat/admin-items</code> cria essa branch local; não precisas de a ter criado antes
+                e podes escolher outro nome.
+            </p>
             <h3>8.1 Entrada do painel</h3>
             <p>
                 Cria <code>/admin/index.html</code> com uma página de entrada e uma ligação para
@@ -748,7 +773,25 @@ npx wrangler tail <span class="placeholder">__WORKER_NAME__</span></code></pre>
         <section class="book-section" id="create-edit">
             <h2>9. Criar e editar items</h2>
             <h3>Campos e formato guardado</h3>
-            <p>O Worker guarda cada item como JSON em <code>products.product_json</code>. O formato suporta:</p>
+            <p>
+                <code>products.product_json</code> não é um ficheiro: é a coluna <code>product_json</code> da tabela
+                <code>products</code>, guardada na base Cloudflare D1. A estrutura da tabela está no ficheiro
+                <a href="migrations/0002_create_products.sql">migrations/0002_create_products.sql</a>, no projeto aberto
+                no VS Code. Aí encontras a linha <code>product_json TEXT</code>.
+            </p>
+            <p>
+                Para ver os items que já estão guardados, abre a D1 no Cloudflare Dashboard e usa o separador
+                <strong>Console</strong>, ou executa no terminal o comando abaixo. Substitui
+                <code>__D1_DATABASE_NAME__</code> pelo nome que definiste em <code>database_name</code> no
+                <code>wrangler.toml</code>:
+            </p>
+            <pre><code>npx wrangler d1 execute __D1_DATABASE_NAME__ --remote --command "SELECT product_id, product_json FROM products LIMIT 5;"</code></pre>
+            <p>
+                <code>LIMIT 5</code> pede à base de dados que mostre no máximo cinco resultados nesta consulta.
+                É só um limite para a saída do comando: não apaga nem limita os items guardados. Podes aumentar o
+                número ou remover <code>LIMIT 5</code> para consultar mais resultados.
+            </p>
+            <p>O Worker guarda cada item como JSON nessa coluna. O formato do objeto suporta:</p>
             <pre><code>{
   "id": "<span class="placeholder">__ITEM_ID__</span>",
   "url": "item.html?item=<span class="placeholder">__ITEM_ID__</span>",
@@ -771,9 +814,9 @@ npx wrangler tail <span class="placeholder">__WORKER_NAME__</span></code></pre>
                 <code>image</code> a <code>image4</code>, com no máximo quatro imagens ativas por item. Adapta
                 <code>normalizeProduct()</code> no Worker se quiseres outros campos ou regras de validação.
             </p>
-            <h3>Como o ID sequencial não volta atrás</h3>
+            <h3>Como os novos IDs avançam sem reutilizar IDs apagados</h3>
             <ol>
-                <li>Quando carregas Create, o frontend pede <code>POST /admin/product-ids</code>.</li>
+                <li>Na página <code>/admin/items/</code>, quando clicas no botão <code>Create</code> para abrir o formulário <code>Create Item</code>, a página pede ao Worker um ID novo em <code>POST /admin/product-ids</code>.</li>
                 <li>O Worker atualiza atomicamente <code>product_id_sequence</code> para esse domínio e grava uma reserva em <code>product_id_reservations</code>.</li>
                 <li>O número inicial é calculado a partir do maior ID numérico já registado; a sequência depois só aumenta.</li>
                 <li>Ao guardar, o Worker exige essa reserva e grava o item em D1. Ao apagar um item, a linha do produto é eliminada, mas a sequência não é reduzida.</li>
@@ -893,7 +936,7 @@ npx wrangler tail <span class="placeholder">__WORKER_NAME__</span></code></pre>
 git clone https://github.com/<span class="placeholder">__OWNER__</span>/<span class="placeholder">__REPO__</span>.git
 Set-Location <span class="placeholder">__REPO__</span>
 
-# Criar uma branch para implementar o painel
+# Criar uma branch Git (opcional; omite se vais trabalhar na branch atual)
 git switch -c feat/admin-items
 
 # Verificar alterações antes de publicar
@@ -918,10 +961,33 @@ npx wrangler deploy</code></pre>
             <p>Depois de rever as alterações do site:</p>
             <pre><code>git add admin firebase-config.js navbar.js shared-modals.js worker.js wrangler.toml migrations cloudflare.js orders.html orders.js order-details.html order-details.js success.html cancel.html firestore.rules
 git commit -m "Add admin item management"
+            # Usa esta linha apenas se criaste a branch feat/admin-items acima
 git push -u origin feat/admin-items</code></pre>
+                        <h4>O que fazem estes comandos</h4>
+                        <ul>
+                            <li><code>git add ...</code> seleciona os ficheiros indicados para entrarem no próximo commit. Não os publica ainda.</li>
+                            <li><code>git commit -m "Add admin item management"</code> guarda localmente um conjunto dos ficheiros selecionados. A opção <code>-m</code> introduz a mensagem que descreve essa alteração; podes mudar o texto.</li>
+                            <li><code># Usa esta linha...</code> é apenas um comentário para te lembrar que o comando seguinte só se aplica se criaste essa branch.</li>
+                            <li><code>git push -u origin feat/admin-items</code> envia o commit para o GitHub, para a branch <code>feat/admin-items</code>. <code>origin</code> é o nome do repositório remoto configurado pelo <code>git clone</code>; <code>-u</code> liga a branch local à remota para facilitar os próximos <code>git push</code>/<code>git pull</code>.</li>
+                            <li>Se não criaste uma branch separada, não uses o comando com <code>feat/admin-items</code>; usa <code>git push</code> para publicar a branch atual.</li>
+                        </ul>
+                        <h4>O que são os caminhos passados a <code>git add</code></h4>
+                        <ul>
+                            <li><code>admin</code>: as páginas e scripts do painel administrativo.</li>
+                            <li><code>firebase-config.js</code>: configuração pública usada para ligar o site ao Firebase.</li>
+                            <li><code>navbar.js</code> e <code>shared-modals.js</code>: menu do site, janela da conta e apresentação do link Admin.</li>
+                            <li><code>worker.js</code> e <code>wrangler.toml</code>: código da API no Cloudflare e configuração do Worker/D1.</li>
+                            <li><code>migrations</code>: ficheiros SQL que criam ou atualizam as tabelas da D1.</li>
+                            <li><code>cloudflare.js</code>, <code>orders.html</code>, <code>orders.js</code>, <code>order-details.html</code>, <code>order-details.js</code>, <code>success.html</code> e <code>cancel.html</code>: páginas e scripts opcionais de Checkout Stripe e histórico de compras.</li>
+                            <li><code>firestore.rules</code>: regras de acesso aos dados do carrinho no Firestore, se o site usar essa funcionalidade.</li>
+                        </ul>
             <p>
-                O comando <code>git add</code> acima é um exemplo; adapta a lista e nunca adiciones ficheiros de
-                credenciais locais. Faz deploy do Worker depois de confirmares o binding e os secrets.
+                <code>feat/admin-items</code> é a branch criada no comando anterior; não é onde o painel fica guardado.
+                Os ficheiros do painel ficam na pasta <code>/admin/items/</code>, explicada na secção 8. O comando
+                <code>git add</code> acima é um exemplo; adapta a lista e nunca adiciones ficheiros de credenciais
+                locais. Remove da linha <code>git add</code> os ficheiros opcionais que não criaste; o comando dá
+                erro se lhe passares um caminho que não existe. Faz deploy do Worker depois de confirmares o binding
+                e os secrets.
             </p>
             <p>
                 Para fazer push do código, usa o Git Credential Manager ou <code>gh auth login</code>. Um token GitHub
