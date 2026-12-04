@@ -854,10 +854,11 @@ npx wrangler tail <span class="placeholder">__WORKER_NAME__</span></code></pre>
             </ul>
             <h3>Substituir, acrescentar e remover</h3>
             <ul>
-                <li>Substituir uma imagem existente mantém a posição lógica. O Worker cria/atualiza o nome da posição e devolve caminhos antigos candidatos à limpeza.</li>
+                <li>Substituir uma imagem mantém a sua posição no item, mas o ficheiro novo recebe sempre o próximo número da sequência. A posição (imagem principal, segunda imagem, etc.) é independente do nome do ficheiro.</li>
                 <li>O produto é guardado primeiro no D1. Só depois o Worker confirma quais caminhos antigos já não são referenciados e os remove do GitHub.</li>
-                <li>Ao acrescentar uma imagem, <code>product_image_sequence</code> reserva um número por produto para evitar colisões de nomes e uploads concorrentes.</li>
-                <li>A sequência de nomes não deve ser confundida com a quantidade de imagens ativas. Depois de remover e acrescentar várias vezes, pode haver números saltados ou superiores a <code>04</code>, mesmo mantendo no máximo quatro imagens ativas.</li>
+                <li>Tanto ao acrescentar como ao substituir, <code>product_image_sequence</code> reserva um novo número por produto para evitar colisões de nomes e uploads concorrentes. O contador também considera o maior número de ficheiro já existente na pasta, para não colidir se a D1 estiver desatualizada.</li>
+                <li>Apagar uma imagem não reduz nem reutiliza a sequência. Por exemplo, se já foram usados os nomes <code>01</code>, <code>02</code> e <code>03</code>, uma substituição recebe <code>04</code>; uma imagem adicionada depois recebe <code>05</code>.</li>
+                <li>A sequência de nomes não é a quantidade de imagens atualmente ativas. Pode haver ficheiros antigos sem referência no D1, por exemplo de uploads anteriores que falharam ao guardar o item; estes não são apagados automaticamente por uma substituição nova.</li>
                 <li>Apagar o item inteiro apaga os ficheiros da pasta <code>p/ID/</code>. Se o GitHub recusar a operação, o Worker devolve erro em vez de fingir que a eliminação foi concluída.</li>
             </ul>
             <p>
@@ -894,7 +895,7 @@ npx wrangler tail <span class="placeholder">__WORKER_NAME__</span></code></pre>
             </ol>
             <pre><code>npx wrangler secret put GITHUB_TOKEN</code></pre>
             <p>
-                Este token é usado pelo servidor para criar, substituir e apagar ficheiros via GitHub API. Um token
+                Este token é usado pelo servidor para enviar novas imagens e apagar ficheiros antigos via GitHub API. Um token
                 clássico com acesso amplo ao utilizador não é necessário. Se a branch tiver regras que bloqueiam commits
                 diretos pela API, adapta o fluxo de publicação antes de usar uploads.
             </p>

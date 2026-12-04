@@ -266,7 +266,6 @@
                         var uploadResult = await window.VazerkProductsApi.uploadProductImage(
                             file,
                             itemId,
-                            path ? index + 1 : null,
                             path
                         );
                         path = uploadResult.path;

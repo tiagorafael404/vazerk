@@ -97,22 +97,20 @@
         return data;
     }
 
-    async function uploadProductImage(file, productId, imageNumber, previousPath) {
+    async function uploadProductImage(file, productId, previousPath) {
         var token = await getIdToken();
         var formData = new FormData();
         formData.append("image", file, file.name);
         formData.append("productId", productId);
-        if (imageNumber) {
-            formData.append("imageNumber", String(imageNumber));
-        }
-        if (imageNumber && previousPath) {
+        if (previousPath) {
             var normalizedPreviousPath = previousPath.replace(/^\/+/, "");
             var productImagePathPattern = new RegExp(
                 "^p/" + productId + "/\\d{2,}\\.(?:jpg|png|webp|gif)$"
             );
-            if (productImagePathPattern.test(normalizedPreviousPath)) {
-                formData.append("previousPath", normalizedPreviousPath);
+            if (!productImagePathPattern.test(normalizedPreviousPath)) {
+                throw new Error("O caminho da imagem anterior é inválido.");
             }
+            formData.append("previousPath", normalizedPreviousPath);
         }
 
         var response = await fetch(endpoint + "/admin/product-images", {

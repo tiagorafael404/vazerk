@@ -554,56 +554,70 @@ async function deleteGitHubProductFile(token, file, message) {
   }
 }
 
-async function replaceGitHubProductImage(token, productId, imageNumber, extension, bytes, previousPath) {
-  const paddedNumber = String(imageNumber).padStart(2, "0");
-  const imagePath = `p/${productId}/${paddedNumber}.${extension}`;
+async function uploadGitHubProductImage(token, env, productId, extension, bytes, previousPath) {
   const files = await getGitHubProductFiles(token, productId);
-  const existingTarget = files.find((file) => file.path === imagePath);
-  const response = await fetch(
-    `https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/${encodeGitHubPath(imagePath)}`,
-    {
-      method: "PUT",
-      headers: {
-        ...getGitHubHeaders(token),
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        message: `Replace image ${paddedNumber} for product ${productId}`,
-        content: imageBytesToBase64(bytes),
-        branch: GITHUB_BRANCH,
-        ...(existingTarget ? { sha: existingTarget.sha } : {}),
-      }),
+  const highestExistingNumber = files.reduce((highest, file) => {
+    if (!isGitHubProductImagePath(file.path, productId)) {
+      return highest;
     }
-  );
-  if (!response.ok) {
-    const details = await response.text();
-    console.error("Erro ao substituir imagem do produto no GitHub:", response.status, imagePath, details);
-    throw new Error(`GitHub respondeu com HTTP ${response.status} ao substituir ${imagePath}.`);
-  }
-
-  const filesToDelete = files.filter((file) => {
     const filename = file.path.slice(file.path.lastIndexOf("/") + 1);
-    const hasSameNumber = filename.startsWith(`${paddedNumber}.`);
-    return file.path !== imagePath
-      && isGitHubProductImagePath(file.path, productId)
-      && (hasSameNumber || file.path === previousPath);
-  });
-  const cleanupPaths = new Set(filesToDelete.map((file) => file.path));
-  if (previousPath && previousPath !== imagePath) {
-    cleanupPaths.add(previousPath);
+    const number = Number(filename.slice(0, filename.lastIndexOf(".")));
+    return Math.max(highest, number);
+  }, 0);
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const number = await reserveProductImageNumber(env, productId, highestExistingNumber);
+    const filename = `${String(number).padStart(2, "0")}.${extension}`;
+    const imagePath = `p/${productId}/${filename}`;
+    const response = await fetch(
+      `https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/${encodeGitHubPath(imagePath)}`,
+      {
+        method: "PUT",
+        headers: {
+          ...getGitHubHeaders(token),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          message: `Upload image ${filename} for product ${productId}`,
+          content: imageBytesToBase64(bytes),
+          branch: GITHUB_BRANCH,
+        }),
+      }
+    );
+
+    if (response.ok) {
+      return {
+        path: imagePath,
+        cleanupPaths: previousPath ? [previousPath] : [],
+      };
+    }
+    if (response.status === 409 || response.status === 422) {
+      continue;
+    }
+
+    const details = await response.text();
+    console.error("Erro ao enviar imagem do produto para o GitHub:", response.status, imagePath, details);
+    if (response.status === 401 || response.status === 403) {
+      await releaseProductImageNumber(env, productId, number);
+      throw new Error("O GitHub recusou o acesso. Verifica as permissões do segredo GITHUB_TOKEN.");
+    }
+    throw new Error(`GitHub respondeu com HTTP ${response.status} ao enviar ${imagePath}.`);
   }
 
-  return { path: imagePath, cleanupPaths: Array.from(cleanupPaths) };
+  throw new Error("Não foi possível encontrar um nome de imagem livre. Tenta novamente.");
 }
 
-async function reserveProductImageNumber(env, productId) {
+async function reserveProductImageNumber(env, productId, minimumLastNumber) {
   const sequenceKey = `github-product-images:${productId}`;
   const current = await env.x2scale_orders.prepare(
     "SELECT last_number FROM product_image_sequence WHERE sequence_key = ?1"
   ).bind(sequenceKey).first();
-  const nextCandidate = current
-    ? Number(current.last_number) + 1
-    : 1;
+  const currentLastNumber = current ? Number(current.last_number) : 0;
+  if (!Number.isSafeInteger(currentLastNumber) || currentLastNumber < 0
+    || !Number.isSafeInteger(minimumLastNumber) || minimumLastNumber < 0) {
+    throw new Error("O último número de imagem guardado não é válido.");
+  }
+  const nextCandidate = Math.max(currentLastNumber, minimumLastNumber) + 1;
 
   if (!Number.isSafeInteger(nextCandidate) || nextCandidate < 1) {
     throw new Error("O próximo número de imagem não é válido.");
@@ -796,18 +810,10 @@ async function handleUploadProductImage(request, env, siteConfig, corsHeaders) {
   if (!extension) {
     return jsonResponse({ error: "Formato não suportado. Usa JPEG, PNG, WebP ou GIF." }, 400, corsHeaders);
   }
-  const imageNumberValue = formData.get("imageNumber");
-  let replacementNumber = null;
-  if (imageNumberValue !== null) {
-    if (typeof imageNumberValue !== "string" || !/^[1-4]$/.test(imageNumberValue)) {
-      return jsonResponse({ error: "A posição da imagem a substituir é inválida." }, 400, corsHeaders);
-    }
-    replacementNumber = Number(imageNumberValue);
-  }
   const previousPathValue = formData.get("previousPath");
   let previousPath = null;
   if (previousPathValue !== null) {
-    if (replacementNumber === null || !isGitHubProductImagePath(previousPathValue, productId)) {
+    if (!isGitHubProductImagePath(previousPathValue, productId)) {
       return jsonResponse({ error: "O caminho da imagem anterior é inválido." }, 400, corsHeaders);
     }
     previousPath = previousPathValue;
@@ -823,74 +829,21 @@ async function handleUploadProductImage(request, env, siteConfig, corsHeaders) {
     return jsonResponse({ error: "O conteúdo do ficheiro não corresponde ao formato de imagem indicado." }, 400, corsHeaders);
   }
 
-  if (replacementNumber !== null) {
-    try {
-      const replacement = await replaceGitHubProductImage(
-        env.GITHUB_TOKEN,
-        productId,
-        replacementNumber,
-        extension,
-        bytes,
-        previousPath
-      );
-      return jsonResponse(replacement, 200, corsHeaders);
-    } catch (error) {
-      console.error("Erro ao substituir imagem no GitHub:", error);
-      return jsonResponse({
-        error: error.message || "Não foi possível substituir a imagem no GitHub.",
-      }, 502, corsHeaders);
-    }
-  }
-
   try {
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const number = await reserveProductImageNumber(env, productId);
-      const filename = `${String(number).padStart(2, "0")}.${extension}`;
-      const imagePath = `p/${productId}/${filename}`;
-      const response = await fetch(
-        `https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/${imagePath}`,
-        {
-          method: "PUT",
-          headers: {
-            ...getGitHubHeaders(env.GITHUB_TOKEN),
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            message: `Add image ${filename} for product ${productId}`,
-            content: imageBytesToBase64(bytes),
-            branch: GITHUB_BRANCH,
-          }),
-        }
-      );
-
-      if (response.ok) {
-        return jsonResponse({ path: imagePath, cleanupPaths: [] }, 201, corsHeaders);
-      }
-      if (response.status === 409 || response.status === 422) {
-        continue;
-      }
-
-      if (response.status === 401 || response.status === 403) {
-        console.error("Erro do GitHub ao guardar imagem:", response.status, await response.text());
-        await releaseProductImageNumber(env, productId, number);
-        return jsonResponse({
-          error: "O GitHub recusou o acesso. Verifica as permissões do segredo GITHUB_TOKEN.",
-        }, 502, corsHeaders);
-      }
-      console.error("Erro do GitHub ao guardar imagem:", response.status, await response.text());
-      return jsonResponse({
-        error: `O GitHub não conseguiu guardar a imagem (HTTP ${response.status}).`,
-      }, 502, corsHeaders);
-    }
-
-    return jsonResponse({
-      error: "Não foi possível encontrar um nome de imagem livre. Tenta novamente.",
-    }, 409, corsHeaders);
+    const uploaded = await uploadGitHubProductImage(
+      env.GITHUB_TOKEN,
+      env,
+      productId,
+      extension,
+      bytes,
+      previousPath
+    );
+    return jsonResponse(uploaded, 201, corsHeaders);
   } catch (error) {
     console.error("Erro ao reservar ou enviar imagem para o GitHub:", error);
     return jsonResponse({
-      error: "Não foi possível enviar a imagem. Confirma a migração D1 e o acesso ao GitHub.",
-    }, 500, corsHeaders);
+      error: error.message || "Não foi possível enviar a imagem. Confirma a migração D1 e o acesso ao GitHub.",
+    }, 502, corsHeaders);
   }
 }
 
